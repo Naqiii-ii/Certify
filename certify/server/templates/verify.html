@@ -1,0 +1,160 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CERTIFY | Verify Certificate</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #172554;
+        }
+        header {
+            background: #142d4e;
+            color: white;
+            padding: 22px 8%;
+        }
+        main {
+            max-width: 650px;
+            margin: 70px auto;
+            padding: 20px;
+        }
+        .panel {
+            background: white;
+            padding: 35px;
+            border-radius: 12px;
+            box-shadow: 0 5px 20px #00000012;
+        }
+        input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 13px;
+            margin: 12px 0;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+        }
+        button {
+            background: #142d4e;
+            color: white;
+            border: 0;
+            border-radius: 6px;
+            padding: 13px 22px;
+            cursor: pointer;
+        }
+        .result {
+            margin-top: 25px;
+            padding: 18px;
+            background: #f1f5f9;
+            border-radius: 8px;
+            overflow-wrap: anywhere;
+        }
+        .verified {
+            color: #166534;
+            font-weight: bold;
+        }
+        .failed {
+            color: #b91c1c;
+            font-weight: bold;
+        }
+        .qr {
+            display: block;
+            width: 220px;
+            height: 220px;
+            margin: 20px auto;
+        }
+        .qr-section {
+            text-align: center;
+            margin-top: 25px;
+            padding: 20px;
+            background: #f8fafc;
+            border-radius: 10px;
+        }
+        a { color: #1d4ed8; }
+    </style>
+</head>
+<body>
+    <header>
+        <strong>CERTIFY</strong>
+        <span style="float:right">Certificate Verification</span>
+    </header>
+
+    <main>
+        <div class="panel">
+            <h1>Verify a Certificate</h1>
+            <p>Enter the Certificate ID to check its authenticity and current status.</p>
+
+            <form method="POST" action="/verify">
+                <label for="certificate_id">Certificate ID</label>
+                <input
+                    type="text"
+                    id="certificate_id"
+                    name="certificate_id"
+                    value="{{ certificate_id }}"
+                    placeholder="Enter Certificate ID"
+                    required
+                >
+                <button type="submit">Verify Certificate</button>
+            </form>
+
+            {% if result %}
+            <div class="result">
+                <h3>Verification Result</h3>
+
+                {% if result.status == "Verified" %}
+                    <p class="verified">Status: Verified</p>
+
+                    <h4>Certificate Information</h4>
+
+                    <p><strong>Certificate ID:</strong> {{ certificate_id }}</p>
+                    <p><strong>Student Name:</strong> {{ result.certificate.get('student_name', '') }}</p>
+                    <p><strong>Degree:</strong> {{ result.certificate.get('degree', '') }}</p>
+                    <p><strong>Institution:</strong> {{ result.certificate.get('institution', '') }}</p>
+
+                    <div class="qr-section">
+                        <h3>30-Second Dynamic QR</h3>
+                        <p>Scan this QR code to verify the certificate.</p>
+
+                        <img
+                            id="dynamic-qr"
+                            class="qr"
+                            src="{{ url_for('dynamic_qr', certificate_id=certificate_id) }}"
+                            alt="Dynamic certificate verification QR code"
+                        >
+
+                        <p>Next refresh in <strong id="countdown">30</strong> seconds</p>
+                        <p><small>QR code refreshes automatically.</small></p>
+                    </div>
+                {% else %}
+                    <p class="failed">Status: {{ result.status }}</p>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <p><a href="/">Back to Home</a></p>
+        </div>
+    </main>
+
+    {% if result and result.status == "Verified" %}
+    <script>
+        const qrImage = document.getElementById("dynamic-qr");
+        const countdown = document.getElementById("countdown");
+
+        function refreshDynamicQR() {
+            const now = Math.floor(Date.now() / 1000);
+            const secondsRemaining = 30 - (now % 30);
+
+            countdown.textContent = secondsRemaining;
+
+            if (secondsRemaining === 30) {
+                qrImage.src = "{{ url_for('dynamic_qr', certificate_id=certificate_id) }}?t=" + Date.now();
+            }
+        }
+
+        refreshDynamicQR();
+        setInterval(refreshDynamicQR, 1000);
+    </script>
+    {% endif %}
+</body>
+</html>
