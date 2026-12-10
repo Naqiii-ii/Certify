@@ -1,0 +1,6 @@
+
+Flask
+cryptography
+pyotp
+qrcode[pil]
+pytest
