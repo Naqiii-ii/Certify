@@ -65,7 +65,7 @@ Windows test command: `.\.venv\Scripts\python.exe -m pytest -q`
 
 ## 11. Git
 - Branch: `feature/ceo-university-student-platform` (based on main @ 597aa40). Commit hash: see "Latest commit" line below.
-- Latest commit: `bdf0967`
+- Foundation checkpoint commit: `0fc480a` (later commits follow it; run `git log --oneline -5` for the newest).
 - NOT pushed (user permission required).
 
 ## 12. Simplification notes (possible unnecessary changes)
