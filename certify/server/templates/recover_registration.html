@@ -1,0 +1,35 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recover Registration | CERTIFY</title>
+</head>
+<body>
+<main>
+    <h1>Recover Registration</h1>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <p class="{{ category }}">{{ message }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    <p>Enter the username and email address used during registration.</p>
+
+    <form method="POST">
+        <label>Username</label>
+        <input type="text" name="username" required>
+
+        <label>Registered Email</label>
+        <input type="email" name="email" required>
+
+        <button type="submit">Request Verification Code</button>
+    </form>
+
+    <p><a href="{{ url_for('verify_registration') }}">Continue to email verification</a></p>
+    <p><a href="{{ url_for('register') }}">Back to Registration</a></p>
+    <p><a href="{{ url_for('login') }}">Back to Login</a></p>
+</main>
+</body>
+</html>

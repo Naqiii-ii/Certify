@@ -1,6 +1,23 @@
-﻿from flask import Flask, jsonify, render_template, request, send_file
+import os
+import secrets
+import time
 
+from flask import (
+    Flask, jsonify, render_template, request, send_file,
+    redirect, url_for, session, flash
+)
+
+from certify.config import STORAGE_DIR, create_storage_directories
+from certify.database.connection import get_connection
 from certify.security.master_key import get_master_key
+from certify.services.mfa_service import authenticate_with_mfa
+from certify.services.registration_service import get_approved_institutions
+from certify.services.registration_auth_service import (
+    register_user_with_email,
+    verify_registration_email,
+)
+from certify.services.email_auth_service import send_user_otp
+from certify.services.rbac_service import check_permission
 from certify.services.verification_service import verify_certificate
 from certify.services.qr_service import generate_certificate_qr
 from certify.services.dynamic_qr_service import (
@@ -9,9 +26,27 @@ from certify.services.dynamic_qr_service import (
 )
 
 
+def get_session_secret():
+    """Load a persistent random Flask session secret."""
+    env_secret = os.environ.get("CERTIFY_SECRET_KEY")
+
+    if env_secret:
+        return env_secret
+
+    create_storage_directories()
+    secret_path = STORAGE_DIR / "session.secret"
+
+    if not secret_path.exists():
+        secret_path.write_text(secrets.token_hex(32), encoding="utf-8")
+
+    return secret_path.read_text(encoding="utf-8").strip()
+
+
 def create_app():
     app = Flask(__name__)
-    app.config["SECRET_KEY"] = "development-only-change-this-key"
+    app.config["SECRET_KEY"] = get_session_secret()
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
     @app.route("/")
     def home():
@@ -24,6 +59,264 @@ def create_app():
             "status": "running",
             "version": "1.0.0"
         })
+
+
+    @app.route("/register", methods=["GET", "POST"])
+    def register():
+        if session.get("user_id"):
+            return redirect(url_for("dashboard"))
+
+        institutions = get_approved_institutions()
+
+        if request.method == "POST":
+            institution_value = request.form.get("institution_id", "").strip()
+            institution_id = None
+
+            if institution_value:
+                try:
+                    institution_id = int(institution_value)
+                except ValueError:
+                    flash("Invalid institution selection.", "error")
+                    return render_template("register.html", institutions=institutions)
+
+            try:
+                result = register_user_with_email(
+                    username=request.form.get("username", ""),
+                    email=request.form.get("email", ""),
+                    password=request.form.get("password", ""),
+                    institution_id=institution_id,
+                    new_institution_name=request.form.get("new_institution_name", ""),
+                    new_registration_number=request.form.get("new_registration_number", ""),
+                )
+
+                session.clear()
+                session["pending_registration_user_id"] = result["user_id"]
+
+                if result["challenge_id"]:
+                    session["pending_registration_challenge"] = result["challenge_id"]
+                    session["registration_otp_sent_at"] = int(time.time())
+                    flash("Verification code sent to your email.", "success")
+                else:
+                    session["registration_otp_sent_at"] = 0
+                    flash(
+                        "Account created, but email could not be sent. "
+                        "Request a verification code below.",
+                        "error"
+                    )
+
+                return redirect(url_for("verify_registration"))
+
+            except (ValueError, RuntimeError) as error:
+                flash(str(error), "error")
+            except Exception:
+                app.logger.exception("Registration failed.")
+                flash("Registration service is temporarily unavailable.", "error")
+
+        return render_template("register.html", institutions=institutions)
+
+    @app.route("/verify-registration", methods=["GET", "POST"])
+    def verify_registration():
+        challenge_id = session.get("pending_registration_challenge")
+        user_id = session.get("pending_registration_user_id")
+
+        if not user_id:
+            flash("Please recover your pending registration first.", "error")
+            return redirect(url_for("recover_registration"))
+
+        if request.method == "POST":
+            otp = request.form.get("otp", "").strip()
+
+            if not challenge_id:
+                flash("Request a verification code before entering an OTP.", "error")
+                return redirect(url_for("verify_registration"))
+
+            try:
+                if verify_registration_email(challenge_id, otp):
+                    session.pop("pending_registration_challenge", None)
+                    session.pop("pending_registration_user_id", None)
+                    session.pop("registration_otp_sent_at", None)
+                    flash("Email verified. You can now log in.", "success")
+                    return redirect(url_for("login"))
+
+                flash("Invalid or expired verification code.", "error")
+
+            except Exception:
+                app.logger.exception("Registration verification failed.")
+                flash("Verification service is temporarily unavailable.", "error")
+
+        return render_template("verify_registration.html")
+
+    @app.route("/resend-registration-otp", methods=["POST"])
+    def resend_registration_otp():
+        user_id = session.get("pending_registration_user_id")
+
+        if not user_id:
+            return redirect(url_for("register"))
+
+        now = int(time.time())
+        last_sent = session.get("registration_otp_sent_at", 0)
+
+        if now - last_sent < 60:
+            flash("Please wait before requesting another code.", "error")
+            return redirect(url_for("verify_registration"))
+
+        try:
+            challenge = send_user_otp(user_id, purpose="registration")
+            session["pending_registration_challenge"] = challenge["challenge_id"]
+            session["registration_otp_sent_at"] = now
+            flash("New verification code sent.", "success")
+
+        except Exception:
+            app.logger.exception("OTP resend failed.")
+            flash("Could not send verification email.", "error")
+
+        return redirect(url_for("verify_registration"))
+
+    @app.route("/recover-registration", methods=["GET", "POST"])
+    def recover_registration():
+        if request.method == "POST":
+            username = request.form.get("username", "").strip()
+            email = request.form.get("email", "").strip()
+
+            try:
+                connection = get_connection()
+                try:
+                    account = connection.execute(
+                        """
+                        SELECT user_id
+                        FROM users
+                        WHERE username = ? COLLATE NOCASE
+                          AND email = ? COLLATE NOCASE
+                          AND email_verified = 0
+                          AND is_active = 1
+                        """,
+                        (username, email)
+                    ).fetchone()
+                finally:
+                    connection.close()
+
+                if account:
+                    now = int(time.time())
+                    session.clear()
+                    session["pending_registration_user_id"] = account["user_id"]
+                    session["registration_otp_sent_at"] = 0
+
+                    try:
+                        challenge = send_user_otp(
+                            account["user_id"],
+                            purpose="registration"
+                        )
+                        session["pending_registration_challenge"] = challenge["challenge_id"]
+                        session["registration_otp_sent_at"] = now
+                    except Exception:
+                        app.logger.exception("Registration recovery OTP delivery failed.")
+
+            except Exception:
+                app.logger.exception("Registration recovery failed.")
+
+            flash(
+                "If the account details match an eligible unverified account, "
+                "a verification code has been sent. Please check your email.",
+                "info"
+            )
+
+        return render_template("recover_registration.html")
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        if session.get("user_id"):
+            return redirect(url_for("dashboard"))
+
+        if request.method == "POST":
+            username = request.form.get("username", "")
+            password = request.form.get("password", "")
+            otp = request.form.get("otp", "")
+
+            try:
+                user = authenticate_with_mfa(
+                    username,
+                    password,
+                    otp,
+                    get_master_key()
+                )
+
+                if user is not None:
+                    connection = get_connection()
+                    try:
+                        account = connection.execute(
+                            """
+                            SELECT u.email, u.email_verified,
+                                   i.status AS institution_status
+                            FROM users u
+                            LEFT JOIN institutions i
+                                ON i.institution_id = u.institution_id
+                            WHERE u.user_id = ?
+                            """,
+                            (user["user_id"],)
+                        ).fetchone()
+                    finally:
+                        connection.close()
+
+                    if (
+                        not account
+                        or not account["email"]
+                        or not account["email_verified"]
+                        or (
+                            user["role"] != "admin"
+                            and account["institution_status"] != "approved"
+                        )
+                    ):
+                        user = None
+
+                if user is None:
+                    flash(
+                        "Invalid credentials, unverified email, or institution approval pending.",
+                        "error"
+                    )
+                else:
+                    session.clear()
+                    session["user_id"] = user["user_id"]
+                    session["username"] = user["username"]
+                    session["role"] = user["role"]
+
+                    return redirect(url_for("dashboard"))
+
+            except Exception:
+                app.logger.exception("Login failed.")
+                flash("Login service is temporarily unavailable.", "error")
+
+        return render_template("login.html")
+
+    @app.route("/dashboard")
+    def dashboard():
+        user_id = session.get("user_id")
+        role = session.get("role")
+
+        if not user_id or role not in ("admin", "issuer", "verifier"):
+            session.clear()
+            return redirect(url_for("login"))
+
+        try:
+            if not check_permission(user_id, [role]):
+                session.clear()
+                flash("Your account is inactive or access was denied.", "error")
+                return redirect(url_for("login"))
+        except Exception:
+            app.logger.exception("Dashboard authorization failed.")
+            session.clear()
+            return redirect(url_for("login"))
+
+        return render_template(
+            "dashboard.html",
+            username=session.get("username"),
+            role=role
+        )
+
+    @app.route("/logout", methods=["POST"])
+    def logout():
+        session.clear()
+        flash("You have been logged out.", "success")
+        return redirect(url_for("login"))
 
     @app.route("/verify", methods=["GET", "POST"])
     def verify():
@@ -76,7 +369,9 @@ def create_app():
             )
 
             response = send_file(image, mimetype="image/png")
-            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+            response.headers["Cache-Control"] = (
+                "no-store, no-cache, must-revalidate"
+            )
             return response
 
         except ValueError:
@@ -87,7 +382,9 @@ def create_app():
         certificate_id = verify_dynamic_token(token)
 
         if certificate_id is None:
-            result = {"status": "QR Code expired or invalid. Please scan the latest QR code."}
+            result = {
+                "status": "QR Code expired or invalid. Please scan the latest QR code."
+            }
         else:
             try:
                 result = verify_certificate(

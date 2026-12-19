@@ -2,7 +2,7 @@
 
 
 def create_tables():
-    """Create all CERTIFY database tables."""
+    """Create CERTIFY tables and safely migrate existing databases."""
 
     connection = get_connection()
 
@@ -25,6 +25,9 @@ def create_tables():
                 role TEXT NOT NULL
                     CHECK(role IN ('admin', 'issuer', 'verifier')),
                 otp_secret_enc BLOB,
+                email TEXT,
+                email_verified INTEGER NOT NULL DEFAULT 0
+                    CHECK(email_verified IN (0, 1)),
                 is_active INTEGER NOT NULL DEFAULT 1,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (institution_id)
@@ -38,8 +41,7 @@ def create_tables():
                 key_status TEXT NOT NULL DEFAULT 'active'
                     CHECK(key_status IN ('active', 'revoked')),
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (issuer_id)
-                    REFERENCES users(user_id)
+                FOREIGN KEY (issuer_id) REFERENCES users(user_id)
             );
 
             CREATE TABLE IF NOT EXISTS certificates (
@@ -56,12 +58,9 @@ def create_tables():
                 issued_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 revoked_at TEXT,
                 revocation_reason TEXT,
-                FOREIGN KEY (institution_id)
-                    REFERENCES institutions(institution_id),
-                FOREIGN KEY (issuer_id)
-                    REFERENCES users(user_id),
-                FOREIGN KEY (key_id)
-                    REFERENCES issuer_keys(key_id)
+                FOREIGN KEY (institution_id) REFERENCES institutions(institution_id),
+                FOREIGN KEY (issuer_id) REFERENCES users(user_id),
+                FOREIGN KEY (key_id) REFERENCES issuer_keys(key_id)
             );
 
             CREATE TABLE IF NOT EXISTS audit_logs (
@@ -70,8 +69,7 @@ def create_tables():
                 action TEXT NOT NULL,
                 details TEXT,
                 timestamp TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (user_id)
-                    REFERENCES users(user_id)
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
                     ON DELETE SET NULL
             );
 
@@ -102,8 +100,7 @@ def create_tables():
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (certificate_id)
                     REFERENCES certificates(certificate_id),
-                FOREIGN KEY (user_id)
-                    REFERENCES users(user_id)
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
             );
 
             CREATE INDEX IF NOT EXISTS idx_users_institution
@@ -119,7 +116,60 @@ def create_tables():
                 ON audit_logs(user_id);
         """)
 
+        # Migrate existing users table without deleting existing data.
+        columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(users)"
+            ).fetchall()
+        }
+
+        if "email" not in columns:
+            connection.execute(
+                "ALTER TABLE users ADD COLUMN email TEXT"
+            )
+
+        if "email_verified" not in columns:
+            connection.execute("""
+                ALTER TABLE users
+                ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0
+            """)
+
+        # Store only hashed OTPs, never the original OTP.
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS email_otps (
+                otp_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                challenge_id TEXT NOT NULL UNIQUE,
+                user_id INTEGER NOT NULL,
+                otp_hash TEXT NOT NULL,
+                purpose TEXT NOT NULL
+                    CHECK(purpose IN ('registration', 'login')),
+                expires_at INTEGER NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                consumed_at INTEGER,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id)
+                    REFERENCES users(user_id) ON DELETE CASCADE
+            )
+        """)
+
+        connection.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique
+            ON users(email COLLATE NOCASE)
+            WHERE email IS NOT NULL
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_email_otps_user_purpose
+            ON email_otps(user_id, purpose)
+        """)
+
         connection.commit()
+        print("CERTIFY database schema and email OTP migration completed!")
+
+    except Exception:
+        connection.rollback()
+        raise
 
     finally:
         connection.close()
@@ -127,4 +177,3 @@ def create_tables():
 
 if __name__ == "__main__":
     create_tables()
-    print("CERTIFY database tables created successfully!")

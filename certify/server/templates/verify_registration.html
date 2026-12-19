@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify Email | CERTIFY</title>
+</head>
+<body>
+<main>
+    <h1>Verify Your Email</h1>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <p class="{{ category }}">{{ message }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    {% if session.get("pending_registration_challenge") %}
+        <p>Enter the six-digit code sent to your email. It expires in five minutes.</p>
+
+        <form method="POST">
+            <label>Email verification code</label>
+            <input name="otp" inputmode="numeric"
+                   pattern="[0-9]{6}" minlength="6" maxlength="6" required>
+            <button type="submit">Verify Email</button>
+        </form>
+    {% else %}
+        <p>Your account has been created, but email verification is still pending.</p>
+        <p>Request a verification code to continue.</p>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('resend_registration_otp') }}">
+        <button type="submit">Resend Verification Code</button>
+    </form>
+
+    <p><a href="{{ url_for('login') }}">Back to Login</a></p>
+</main>
+</body>
+</html>

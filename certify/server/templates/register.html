@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register | CERTIFY</title>
+</head>
+<body>
+<main>
+    <h1>Create CERTIFY Account</h1>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <p class="{{ category }}">{{ message }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    <form method="POST">
+        <label>Username</label>
+        <input name="username" minlength="3" required>
+
+        <label>Email</label>
+        <input name="email" type="email" required>
+
+        <label>Password</label>
+        <input name="password" type="password" minlength="8" required>
+
+        <h2>Choose Institution</h2>
+
+        <label>Already registered university</label>
+        <select name="institution_id">
+            <option value="">Select approved university</option>
+            {% for institution in institutions %}
+                <option value="{{ institution.institution_id }}">
+                    {{ institution.institution_name }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <h3>Or submit a new university</h3>
+
+        <label>New university name</label>
+        <input name="new_institution_name">
+
+        <label>Registration number</label>
+        <input name="new_registration_number">
+
+        <button type="submit">Register and Send OTP</button>
+    </form>
+
+    <a href="{{ url_for('login') }}">Back to login</a>
+</main>
+</body>
+</html>
