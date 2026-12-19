@@ -86,6 +86,7 @@
             <p>Enter the Certificate ID to check its authenticity and current status.</p>
 
             <form method="POST" action="/verify">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <label for="certificate_id">Certificate ID</label>
                 <input
                     type="text"
@@ -137,7 +138,7 @@
     </main>
 
     {% if result and result.status == "Verified" %}
-    <script>
+    <script nonce="{{ csp_nonce }}">
         const qrImage = document.getElementById("dynamic-qr");
         const countdown = document.getElementById("countdown");
 

@@ -38,7 +38,7 @@ def setup_validation_test(tmp_path, monkeypatch):
         """
         INSERT INTO users
         (institution_id, username, password_hash, role)
-        VALUES (?, ?, ?, 'issuer')
+        VALUES (?, ?, ?, 'university_admin')
         """,
         (institution_id, "validation_issuer", "test_hash")
     ).lastrowid

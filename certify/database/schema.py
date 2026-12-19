@@ -1,8 +1,8 @@
 ﻿from certify.database.connection import get_connection
 
 
-def create_tables():
-    """Create CERTIFY tables and safely migrate existing databases."""
+def create_baseline_tables():
+    """Create the original (version 1) schema; safe to repeat."""
 
     connection = get_connection()
 
@@ -211,6 +211,27 @@ def create_tables():
 
     finally:
         connection.close()
+
+
+def create_tables():
+    """Bring the database to the latest schema (create or migrate)."""
+
+    from certify.database.migrations import run_migrations, _tables, _open
+    from certify.database.migrations import _db_path
+
+    connection = _open(_db_path())
+
+    try:
+        managed = "schema_migrations" in _tables(connection)
+    finally:
+        connection.close()
+
+    if not managed:
+        # Fresh database, or one created before migrations existed.
+        create_baseline_tables()
+
+    run_migrations()
+    return True
 
 
 if __name__ == "__main__":

@@ -30,7 +30,7 @@ def setup_fraud_test(tmp_path, monkeypatch):
         (institution_id, username, password_hash, role)
         VALUES (?, ?, ?, ?)
         """,
-        (institution_id, "fraud_issuer", "test_hash", "issuer")
+        (institution_id, "fraud_issuer", "test_hash", "university_admin")
     ).lastrowid
 
     key_id = connection.execute(

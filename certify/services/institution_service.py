@@ -51,8 +51,8 @@ def review_institution(institution_id, admin_id, new_status):
             (admin_id,)
         ).fetchone()
 
-        if not admin or admin["role"] != "admin" or not admin["is_active"]:
-            raise PermissionError("Only an active administrator can review institutions.")
+        if not admin or admin["role"] != "ceo" or not admin["is_active"]:
+            raise PermissionError("Only the CEO can review institutions.")
 
         institution = connection.execute(
             """
@@ -137,8 +137,8 @@ def get_institutions(status=None):
         connection.close()
 
 
-def create_institution_as_admin(admin_id, institution_name, registration_number):
-    """Create an approved institution. Only active administrators may do this."""
+def create_institution_as_ceo(admin_id, institution_name, registration_number):
+    """Create an approved institution. Only the CEO may do this."""
 
     if not isinstance(institution_name, str) or not institution_name.strip():
         raise ValueError("Institution name is required.")
@@ -164,8 +164,8 @@ def create_institution_as_admin(admin_id, institution_name, registration_number)
             (admin_id,)
         ).fetchone()
 
-        if not admin or admin["role"] != "admin" or not admin["is_active"]:
-            raise PermissionError("Only an active administrator can create institutions.")
+        if not admin or admin["role"] != "ceo" or not admin["is_active"]:
+            raise PermissionError("Only the CEO can create institutions.")
 
         cursor = connection.execute(
             """

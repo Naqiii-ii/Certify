@@ -18,6 +18,7 @@
     <p>Enter the username and email address used during registration.</p>
 
     <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label>Username</label>
         <input type="text" name="username" required>
 

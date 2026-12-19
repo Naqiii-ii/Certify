@@ -34,7 +34,7 @@ def setup_revocation_test(tmp_path, monkeypatch):
         (institution_id, username, password_hash, role)
         VALUES (?, ?, ?, ?)
         """,
-        (institution_id, "test_issuer", "test_hash", "issuer")
+        (institution_id, "test_issuer", "test_hash", "university_admin")
     ).lastrowid
 
     verifier_id = connection.execute(
@@ -43,7 +43,7 @@ def setup_revocation_test(tmp_path, monkeypatch):
         (institution_id, username, password_hash, role)
         VALUES (?, ?, ?, ?)
         """,
-        (institution_id, "test_verifier", "test_hash", "verifier")
+        (institution_id, "test_verifier", "test_hash", "student")
     ).lastrowid
 
     private_key, public_key = generate_key_pair()

@@ -109,7 +109,7 @@ def register_user(
                 email_verified,
                 is_active
             )
-            VALUES (?, ?, ?, 'verifier', ?, 0, 1)
+            VALUES (?, ?, ?, 'student', ?, 0, 1)
         """, (
             selected_institution_id,
             username,
@@ -125,7 +125,7 @@ def register_user(
             "institution_id": selected_institution_id,
             "institution_status": institution_status,
             "email": email,
-            "role": "verifier"
+            "role": "student"
         }
 
     except ValueError:

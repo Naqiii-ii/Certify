@@ -41,7 +41,7 @@ def setup_auth_test(tmp_path, monkeypatch):
             institution_id,
             "test_issuer",
             password_hash,
-            "issuer"
+            "university_admin"
         )
     ).lastrowid
 
@@ -61,7 +61,7 @@ def test_successful_login(tmp_path, monkeypatch):
 
     assert user is not None
     assert user["username"] == "test_issuer"
-    assert user["role"] == "issuer"
+    assert user["role"] == "university_admin"
 
 
 def test_wrong_password_rejected(tmp_path, monkeypatch):

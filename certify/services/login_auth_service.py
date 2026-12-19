@@ -17,7 +17,7 @@ def authenticate_password(username, password):
     """Check first-factor credentials and account eligibility.
 
     Returns the user dictionary only when the password is correct, the
-    account is active, the email is verified and (for non-admin users)
+    account is active, the email is verified and (for university administrators and students)
     the institution is approved. Returns None otherwise, without saying
     which check failed.
     """
@@ -60,7 +60,16 @@ def authenticate_password(username, password):
     if not user["email"] or not user["email_verified"]:
         return None
 
-    if user["role"] != "admin" and user["institution_status"] != "approved":
+    if user["role"] == "university_admin" and (
+        user["institution_status"] != "approved"
+    ):
+        return None
+
+    # Students of a suspended university may still sign in to see their
+    # own certificates; removed or unknown universities block access.
+    if user["role"] == "student" and (
+        user["institution_status"] not in ("approved", "suspended")
+    ):
         return None
 
     return {

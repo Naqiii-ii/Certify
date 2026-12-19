@@ -12,9 +12,11 @@ def revoke_certificate(certificate_id, actor_id, reason):
     try:
         actor = connection.execute(
             """
-            SELECT role, is_active
-            FROM users
-            WHERE user_id = ?
+            SELECT u.role, u.is_active, u.institution_id,
+                   i.status AS institution_status
+            FROM users u
+            LEFT JOIN institutions i ON i.institution_id = u.institution_id
+            WHERE u.user_id = ?
             """,
             (actor_id,)
         ).fetchone()
@@ -24,7 +26,7 @@ def revoke_certificate(certificate_id, actor_id, reason):
 
         certificate = connection.execute(
             """
-            SELECT issuer_id, status
+            SELECT institution_id, status
             FROM certificates
             WHERE certificate_id = ?
             """,
@@ -34,10 +36,12 @@ def revoke_certificate(certificate_id, actor_id, reason):
         if not certificate:
             raise ValueError("Certificate not found.")
 
-        # Only administrators or the original issuer may revoke.
-        if actor["role"] != "admin" and not (
-            actor["role"] == "issuer"
-            and actor_id == certificate["issuer_id"]
+        # The CEO may revoke any certificate. A university administrator
+        # may revoke only certificates of their own (approved) university.
+        if actor["role"] != "ceo" and not (
+            actor["role"] == "university_admin"
+            and actor["institution_status"] == "approved"
+            and actor["institution_id"] == certificate["institution_id"]
         ):
             raise PermissionError("You cannot revoke this certificate.")
 

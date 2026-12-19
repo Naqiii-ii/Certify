@@ -1,7 +1,7 @@
 ﻿from certify.database.connection import get_connection
 
 
-VALID_ROLES = ("admin", "issuer", "verifier")
+VALID_ROLES = ("ceo", "university_admin", "student")
 
 
 def check_permission(user_id, allowed_roles):

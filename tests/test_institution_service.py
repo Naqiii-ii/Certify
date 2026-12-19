@@ -36,7 +36,7 @@ def setup_institution_test(tmp_path, monkeypatch):
         (institution_id, username, password_hash, role)
         VALUES (?, ?, ?, ?)
         """,
-        (institution_id, "institution_admin", "test_hash", "admin")
+        (None, "institution_admin", "test_hash", "ceo")
     ).lastrowid
 
     connection.commit()
@@ -115,7 +115,7 @@ def test_non_admin_cannot_review_institution(tmp_path, monkeypatch):
         (institution_id, username, password_hash, role)
         VALUES (?, ?, ?, ?)
         """,
-        (institution_id, "institution_issuer", "test_hash", "issuer")
+        (institution_id, "institution_issuer", "test_hash", "university_admin")
     ).lastrowid
 
     connection.commit()
