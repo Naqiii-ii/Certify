@@ -22,6 +22,35 @@ def _create_user(username, role, institution_id=None):
     return user_id
 
 
+def create_student(institution_id, student_number, email,
+                   full_name="Test Student", status="active"):
+    connection = db_connection.get_connection()
+    cursor = connection.execute(
+        """
+        INSERT INTO students (
+            institution_id, student_number, full_name, email, status
+        ) VALUES (?, ?, ?, ?, ?)
+        """,
+        (institution_id, student_number, full_name, email.lower(), status)
+    )
+    connection.commit()
+    student_id = cursor.lastrowid
+    connection.close()
+    return student_id
+
+
+def link_affiliation(user_id, institution_id, student_id):
+    """Test helper: records an already-verified affiliation."""
+    connection = db_connection.get_connection()
+    connection.execute(
+        "INSERT INTO user_affiliations (user_id, institution_id, student_id)"
+        " VALUES (?, ?, ?)",
+        (user_id, institution_id, student_id)
+    )
+    connection.commit()
+    connection.close()
+
+
 def login_as(client, user_id, username, role):
     """Place an already-authenticated session on a test client."""
     with client.session_transaction() as sess:
@@ -62,9 +91,20 @@ def make_client(app_db):
 
 
 @pytest.fixture
-def user_client(app_db, make_client):
-    """Client logged in as a regular verifier."""
+def unaffiliated_client(app_db, make_client):
+    """Logged-in verifier whose university has NOT been verified."""
     user_id = _create_user("regular", "verifier", institution_id=1)
+    client = make_client()
+    login_as(client, user_id, "regular", "verifier")
+    return client
+
+
+@pytest.fixture
+def user_client(app_db, make_client):
+    """Logged-in verifier with a verified university affiliation."""
+    user_id = _create_user("regular", "verifier", institution_id=1)
+    student_id = create_student(1, "S-001", "regular@example.com")
+    link_affiliation(user_id, 1, student_id)
     client = make_client()
     login_as(client, user_id, "regular", "verifier")
     return client

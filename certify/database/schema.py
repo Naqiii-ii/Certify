@@ -164,6 +164,44 @@ def create_tables():
             ON email_otps(user_id, purpose)
         """)
 
+        # Central student records, always scoped to one institution.
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS students (
+                student_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                institution_id INTEGER NOT NULL,
+                student_number TEXT NOT NULL,
+                full_name TEXT NOT NULL,
+                email TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active'
+                    CHECK(status IN ('active', 'inactive')),
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (institution_id, student_number),
+                UNIQUE (student_id, institution_id),
+                FOREIGN KEY (institution_id)
+                    REFERENCES institutions(institution_id)
+            )
+        """)
+
+        connection.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_students_institution_email
+            ON students(institution_id, email COLLATE NOCASE)
+        """)
+
+        # A user's verified university association. Written only by the
+        # server after a matching student record has been found.
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS user_affiliations (
+                user_id INTEGER PRIMARY KEY,
+                institution_id INTEGER NOT NULL,
+                student_id INTEGER NOT NULL UNIQUE,
+                verified_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id)
+                    REFERENCES users(user_id) ON DELETE CASCADE,
+                FOREIGN KEY (student_id, institution_id)
+                    REFERENCES students(student_id, institution_id)
+            )
+        """)
+
         connection.commit()
         print("CERTIFY database schema and email OTP migration completed!")
 

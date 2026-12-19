@@ -24,6 +24,17 @@ from certify.services.registration_auth_service import (
 )
 from certify.services.email_auth_service import send_user_otp
 from certify.services.rbac_service import check_permission
+from certify.services.affiliation_service import (
+    AffiliationNotVerifiedError,
+    TooManyAttemptsError,
+    UniversityNotFoundError,
+    certificate_institution_id,
+    get_affiliation,
+    get_verification_scope,
+    has_verification_access,
+    import_students_csv,
+    verify_university_affiliation,
+)
 from certify.services.institution_service import (
     create_institution_as_admin,
     get_institutions,
@@ -129,6 +140,42 @@ def admin_required(view):
     return wrapped
 
 
+def university_verified_required(view):
+    """Require login AND a server-verified university affiliation.
+
+    Administrators are exempt. The affiliation is re-read from the
+    database on every request; nothing is trusted from the session.
+    """
+
+    @wraps(view)
+    def inner(*args, **kwargs):
+        if not has_verification_access(session["user_id"]):
+            flash(
+                "Please verify your university affiliation to access "
+                "certificate verification.",
+                "error"
+            )
+            return redirect(url_for("dashboard"))
+
+        return view(*args, **kwargs)
+
+    return login_required(inner)
+
+
+def _certificate_allowed(certificate_id):
+    """True if the current user may see this certificate's university."""
+
+    scope = get_verification_scope(session["user_id"])
+
+    if scope is None:
+        return True
+
+    owner = certificate_institution_id(certificate_id)
+
+    # Unknown certificates fall through to the normal "Not Found" result.
+    return owner is None or owner == scope
+
+
 def get_session_secret():
     """Load a persistent random Flask session secret."""
     env_secret = os.environ.get("CERTIFY_SECRET_KEY")
@@ -150,6 +197,7 @@ def create_app():
     app.config["SECRET_KEY"] = get_session_secret()
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
 
     @app.route("/")
     def home():
@@ -478,7 +526,10 @@ def create_app():
             "dashboard.html",
             username=session.get("username"),
             role=role,
-            is_admin=(role == "admin")
+            is_admin=(role == "admin"),
+            affiliation=get_affiliation(user_id) if role != "admin" else None,
+            universities=get_approved_institutions(),
+            csrf_token=_csrf_token()
         )
 
     @app.route("/logout", methods=["POST"])
@@ -517,8 +568,89 @@ def create_app():
             csrf_token=_csrf_token()
         )
 
-    @app.route("/verify", methods=["GET", "POST"])
+    @app.route("/verify-university", methods=["POST"])
     @login_required
+    def verify_university():
+        if not _csrf_valid():
+            abort(400)
+
+        if session.get("role") == "admin":
+            return redirect(url_for("dashboard"))
+
+        try:
+            # Only the university NAME is read from the browser. The user
+            # and the matching student record are resolved server-side.
+            affiliation = verify_university_affiliation(
+                session["user_id"],
+                request.form.get("university_name", "")
+            )
+            flash(
+                f"University affiliation verified for "
+                f"{affiliation['institution_name']}.",
+                "success"
+            )
+
+        except (UniversityNotFoundError, AffiliationNotVerifiedError,
+                TooManyAttemptsError) as error:
+            flash(str(error), "error")
+        except PermissionError:
+            abort(403)
+        except Exception:
+            app.logger.exception("University verification failed.")
+            flash("University verification is temporarily unavailable.", "error")
+
+        return redirect(url_for("dashboard"))
+
+    @app.route("/admin/students/import", methods=["GET", "POST"])
+    @admin_required
+    def import_students():
+        summary = None
+
+        if request.method == "POST":
+            if not _csrf_valid():
+                abort(400)
+
+            upload = request.files.get("students_csv")
+
+            try:
+                institution_id = int(request.form.get("institution_id", ""))
+            except ValueError:
+                institution_id = None
+
+            if upload is None or not upload.filename:
+                flash("Please choose a CSV file.", "error")
+            elif institution_id is None:
+                flash("Please select a valid approved institution.", "error")
+            else:
+                try:
+                    text = upload.read().decode("utf-8-sig")
+                    summary = import_students_csv(
+                        session["user_id"], institution_id, text
+                    )
+                    flash(
+                        f"Imported {summary['imported']} student record(s); "
+                        f"skipped {len(summary['skipped'])}.",
+                        "success"
+                    )
+                except UnicodeDecodeError:
+                    flash("The file must be a UTF-8 encoded CSV.", "error")
+                except ValueError as error:
+                    flash(str(error), "error")
+                except PermissionError:
+                    abort(403)
+                except Exception:
+                    app.logger.exception("Student import failed.")
+                    flash("Student import is temporarily unavailable.", "error")
+
+        return render_template(
+            "import_students.html",
+            universities=get_approved_institutions(),
+            summary=summary,
+            csrf_token=_csrf_token()
+        )
+
+    @app.route("/verify", methods=["GET", "POST"])
+    @university_verified_required
     def verify():
         result = None
         certificate_id = request.args.get("certificate_id", "").strip()
@@ -530,6 +662,9 @@ def create_app():
 
             if not certificate_id:
                 result = {"status": "Please enter a Certificate ID."}
+            elif not _certificate_allowed(certificate_id):
+                # Same answer as an unknown certificate: no information leak.
+                result = {"status": "Not Found"}
             else:
                 try:
                     result = verify_certificate(
@@ -547,8 +682,11 @@ def create_app():
         )
 
     @app.route("/qr/<certificate_id>")
-    @login_required
+    @university_verified_required
     def download_qr(certificate_id):
+        if not _certificate_allowed(certificate_id):
+            return jsonify({"error": "Certificate not found."}), 404
+
         try:
             file_path = generate_certificate_qr(certificate_id)
 
@@ -562,8 +700,11 @@ def create_app():
             return jsonify({"error": "Invalid Certificate ID."}), 400
 
     @app.route("/dynamic-qr/<certificate_id>")
-    @login_required
+    @university_verified_required
     def dynamic_qr(certificate_id):
+        if not _certificate_allowed(certificate_id):
+            return jsonify({"error": "Certificate not found."}), 404
+
         try:
             image = generate_dynamic_qr_image(
                 certificate_id,
@@ -580,7 +721,7 @@ def create_app():
             return jsonify({"error": "Invalid Certificate ID."}), 400
 
     @app.route("/verify-qr/<token>")
-    @login_required
+    @university_verified_required
     def verify_qr(token):
         certificate_id = verify_dynamic_token(token)
 
@@ -588,6 +729,8 @@ def create_app():
             result = {
                 "status": "QR Code expired or invalid. Please scan the latest QR code."
             }
+        elif not _certificate_allowed(certificate_id):
+            result = {"status": "Not Found"}
         else:
             try:
                 result = verify_certificate(
