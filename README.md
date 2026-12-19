@@ -37,8 +37,6 @@ It combines cryptographic security mechanisms with certificate management, issue
 | AES-256-GCM | Data encryption |
 | QR Code | Certificate lookup |
 | OTP | Multi-factor authentication |
-| Nmap | Network security inspection |
-| Wireshark | Network traffic analysis |
 
 ## System Roles
 
