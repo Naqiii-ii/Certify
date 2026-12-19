@@ -90,7 +90,7 @@ This project is developed for educational purposes and controlled Information Se
 
 **Naqeeb Ali**
 
-Information Security — BSCS-25
+
 
 ---
 
