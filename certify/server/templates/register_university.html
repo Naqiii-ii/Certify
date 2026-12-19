@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}University Application{% endblock %}
+{% block width %}720px{% endblock %}
+{% block content %}
+<div class="panel">
+    <h1>Register a University</h1>
+    <p class="muted">Your application is reviewed by the CERTIFY CEO. A verification code is sent to the official email first. The account stays inactive until the application is approved.</p>
+    <form method="POST" action="{{ url_for('register_university') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h2>University</h2>
+        <label for="university_name">University name *</label>
+        <input id="university_name" name="university_name" maxlength="200" required value="{{ form.get('university_name', '') }}">
+        <label for="registration_number">Official registration number *</label>
+        <input id="registration_number" name="registration_number" maxlength="80" required value="{{ form.get('registration_number', '') }}">
+        <label for="official_email">Official university email *</label>
+        <input id="official_email" name="official_email" type="email" maxlength="200" required value="{{ form.get('official_email', '') }}">
+        <label for="contact_phone">Contact phone *</label>
+        <input id="contact_phone" name="contact_phone" maxlength="40" required value="{{ form.get('contact_phone', '') }}">
+        <label for="address">Address</label>
+        <input id="address" name="address" maxlength="300" value="{{ form.get('address', '') }}">
+        <label for="website">Website</label>
+        <input id="website" name="website" maxlength="200" placeholder="https://" value="{{ form.get('website', '') }}">
+        <label for="description">Details about the university</label>
+        <textarea id="description" name="description" rows="4" maxlength="2000">{{ form.get('description', '') }}</textarea>
+
+        <h2 style="margin-top:26px">Representative account</h2>
+        <label for="representative_name">Representative full name *</label>
+        <input id="representative_name" name="representative_name" maxlength="120" required value="{{ form.get('representative_name', '') }}">
+        <label for="username">Username *</label>
+        <input id="username" name="username" maxlength="40" required autocomplete="username" value="{{ form.get('username', '') }}">
+        <label for="password">Password * (at least 10 characters)</label>
+        <input id="password" name="password" type="password" minlength="10" required autocomplete="new-password">
+        <button class="primary" type="submit">Submit Application</button>
+    </form>
+    <p class="muted">Already registered? <a href="{{ url_for('login') }}">Login</a></p>
+</div>
+{% endblock %}

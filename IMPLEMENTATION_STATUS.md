@@ -26,7 +26,7 @@ Phase-1 foundations, all tested:
 - `run.py` now calls `ensure_schema_current()` (refuses to run on an outdated DB; never silently migrates; `CERTIFY_AUTO_MIGRATE=1` opts in).
 
 ## 4. Incomplete / missing (NOT implemented yet)
-- Task 4 (CEO): [DONE: `scripts/create_ceo.py` + 14 tests] CEO dashboard (placeholder only), university application flow (`/register/university` does NOT exist), approve/reject, university/admin/student management, platform audit viewer, settings page.
+- Task 4 (CEO): DONE: create_ceo.py, application flow, services for review/status/admin/student mgmt. MISSING: CEO dashboard routes/templates (still placeholder), scoped audit listing service, certificates list for CEO, settings page UI.
 - Task 5 (University Admin): dashboard is placeholder; roster add/CSV import (old `import_students_csv` was in deleted `affiliation_service.py`, copy at scratchpad `old/affiliation_service.py`, recreate scoped to own university), student approval, admin management, scoped audit.
 - Task 6 (Student): `/register/student` does NOT exist; `register_choice.html` links to `register_student`/`register_university` endpoints that don't exist yet (BuildError on `/register` until built). Student dashboard placeholder. Two removed OTP tests (registration flow / recovery end-to-end) must be re-added.
 - Task 7: PDF issuance (ReportLab), SHA-256 of PDF, RSA sign, student download. Not started (legacy JSON issuance still works).
@@ -34,7 +34,7 @@ Phase-1 foundations, all tested:
 - Task 9: docs (README still describes old model), full security test matrix, e2e.
 
 ## 5. Current phase / exact stopping point
-Task 2 (Phase-1 foundations) is COMPLETE and green. Task 4 sub-unit 1 (`create_ceo.py`) DONE. Next: **university application flow: `/register/university` route+template+service, then CEO approve/reject.** (Task 3 migration code exists and is tested; the REAL user DB has not been migrated — see §7.)
+Task 2 (Phase-1 foundations) is COMPLETE and green. Task 4 done so far: `create_ceo.py`; university application flow (`/register/university` + service); services `ceo_service.py` (approve/reject/suspend/reactivate/remove university, accepts_registrations, list), `account_service.py` (admin create/status/permission, student status/list; scoped by DB role so Task 5 reuses it), `_authz.py`. Next: **CEO dashboard ROUTES + TEMPLATES (applications, universities, admins, students, certificates+revoke, audit log, settings) wired to these services**, then `audit_service` scoped listing. (Task 3 migration code exists and is tested; the REAL user DB has not been migrated — see §7.)
 
 ## 6. Files (vs. last upstream commit 597aa40)
 **Created:** `certify/database/migrations.py`, `certify/scripts/{__init__,migrate}.py`, `certify/security/{kdf,certificate_id}.py`, `certify/server/{security,auth_routes,dashboard_routes,public_routes,registration_routes}.py`, `certify/server/templates/{base,error,placeholder_dashboard,register_choice}.html`, `certify/services/{settings_service,rate_limit_service,notification_service}.py`, `tests/test_migrations.py`, `tests/test_security_foundations.py`, `IMPLEMENTATION_STATUS.md`.
@@ -46,7 +46,7 @@ Task 2 (Phase-1 foundations) is COMPLETE and green. Task 4 sub-unit 1 (`create_c
 - **The user's real DB is NOT migrated.** Before running on it: `python -m certify.scripts.migrate --dry-run`, then `python -m certify.scripts.migrate` (takes verified backup in `storage/backups/`).
 
 ## 8. Tests (exact)
-- `python -m pytest -q -p no:cacheprovider` → **275 passed** (0 failed, 0 errors; 261 + 14 in tests/test_create_ceo.py). Earlier in session before `notification_service` existed: 253 passed, 8 errors (fixture import) — fixed.
+- `python -m pytest -q -p no:cacheprovider` → **324 passed** (0 failed, 0 errors). New: test_create_ceo.py 14, test_university_applications.py 25, test_ceo_and_accounts.py 24 (+261 baseline). Earlier in session before `notification_service` existed: 253 passed, 8 errors (fixture import) — fixed.
 - Breakdown: `test_migrations.py` 20, `test_security_foundations.py` 54, remainder existing suites (adapted).
 - Note: the "187 passing tests" figure was an intermediate count; the earlier main-branch baseline was 261 and old-model tests for removed features (affiliation gating, old access control) were intentionally removed/replaced.
 
@@ -59,7 +59,7 @@ Task 2 (Phase-1 foundations) is COMPLETE and green. Task 4 sub-unit 1 (`create_c
 ## 10. Next task + commands
 ```
 cd certify && git status && python -m pytest -q -p no:cacheprovider   # expect 261 passed
-# Next: /register/university (application -> OTP -> pending), then CEO dashboard approve/reject
+# Next: CEO dashboard routes+templates using ceo_service/account_service/settings_service
 ```
 Windows test command: `.\.venv\Scripts\python.exe -m pytest -q`
 
