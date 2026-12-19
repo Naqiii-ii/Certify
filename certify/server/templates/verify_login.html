@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CERTIFY | Verify Login</title>
+    <style>
+        body { margin:0; font-family:Arial,sans-serif; background:#f1f5f9; color:#172554; }
+        header { background:#142d4e; color:white; padding:22px 8%; }
+        main { max-width:420px; margin:65px auto; padding:20px; }
+        .panel { background:white; padding:32px; border-radius:12px; box-shadow:0 5px 20px #00000012; }
+        h1 { margin-top:0; text-align:center; }
+        label { display:block; margin-top:18px; font-weight:bold; }
+        input { width:100%; box-sizing:border-box; padding:12px; margin-top:7px; border:1px solid #cbd5e1; border-radius:7px; font-size:16px; }
+        button { width:100%; margin-top:24px; padding:13px; border:0; border-radius:7px; background:#142d4e; color:white; font-size:16px; cursor:pointer; }
+        .message { padding:12px; background:#fee2e2; color:#991b1b; border-radius:7px; margin:12px 0; }
+        .message.success { background:#dcfce7; color:#166534; }
+        .back { text-align:center; margin-top:20px; }
+        a { color:#1d4ed8; }
+    </style>
+</head>
+<body>
+<header><strong>CERTIFY</strong></header>
+<main>
+    <div class="panel">
+        <h1>Verify Login</h1>
+        <p>Enter the six-digit code sent to your registered email. It expires in five minutes.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="message {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        {% if session.get("pending_login_challenge") %}
+        <form method="POST" action="{{ url_for('verify_login') }}">
+            <label for="otp">6-Digit Email Code</label>
+            <input id="otp" name="otp" type="text" inputmode="numeric"
+                   pattern="[0-9]{6}" maxlength="6" required
+                   autocomplete="one-time-code">
+
+            <button type="submit">Verify and Login</button>
+        </form>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('resend_login_otp') }}">
+            <button type="submit">Resend Code</button>
+        </form>
+
+        <div class="back"><a href="{{ url_for('login') }}">Start over</a></div>
+    </div>
+</main>
+</body>
+</html>

@@ -14,6 +14,7 @@
         input { width:100%; box-sizing:border-box; padding:12px; margin-top:7px; border:1px solid #cbd5e1; border-radius:7px; font-size:16px; }
         button { width:100%; margin-top:24px; padding:13px; border:0; border-radius:7px; background:#142d4e; color:white; font-size:16px; cursor:pointer; }
         .message { padding:12px; background:#fee2e2; color:#991b1b; border-radius:7px; margin:12px 0; }
+        .message.success { background:#dcfce7; color:#166534; }
         .back { text-align:center; margin-top:20px; }
         a { color:#1d4ed8; }
     </style>
@@ -23,11 +24,11 @@
 <main>
     <div class="panel">
         <h1>Secure Login</h1>
-        <p>Sign in using your account credentials and authenticator code.</p>
+        <p>Enter your username and password. A verification code will be sent to your registered email.</p>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% for category, message in messages %}
-                <div class="message">{{ message }}</div>
+                <div class="message {{ category }}">{{ message }}</div>
             {% endfor %}
         {% endwith %}
 
@@ -38,12 +39,7 @@
             <label for="password">Password</label>
             <input id="password" name="password" type="password" required autocomplete="current-password">
 
-            <label for="otp">6-Digit OTP</label>
-            <input id="otp" name="otp" type="text" inputmode="numeric"
-                   pattern="[0-9]{6}" maxlength="6" required
-                   autocomplete="one-time-code">
-
-            <button type="submit">Login Securely</button>
+            <button type="submit">Continue</button>
         </form>
 
         <div class="back"><a href="{{ url_for('home') }}">Back to Home</a></div>

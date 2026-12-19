@@ -10,7 +10,11 @@ from flask import (
 from certify.config import STORAGE_DIR, create_storage_directories
 from certify.database.connection import get_connection
 from certify.security.master_key import get_master_key
-from certify.services.mfa_service import authenticate_with_mfa
+from certify.services.login_auth_service import (
+    authenticate_password,
+    complete_login,
+    start_login_otp,
+)
 from certify.services.registration_service import get_approved_institutions
 from certify.services.registration_auth_service import (
     register_user_with_email,
@@ -24,6 +28,9 @@ from certify.services.dynamic_qr_service import (
     generate_dynamic_qr_image,
     verify_dynamic_token,
 )
+
+LOGIN_RESEND_COOLDOWN_SECONDS = 60
+LOGIN_SESSION_SECONDS = 600
 
 
 def get_session_secret():
@@ -230,56 +237,37 @@ def create_app():
         if request.method == "POST":
             username = request.form.get("username", "")
             password = request.form.get("password", "")
-            otp = request.form.get("otp", "")
 
             try:
-                user = authenticate_with_mfa(
-                    username,
-                    password,
-                    otp,
-                    get_master_key()
-                )
-
-                if user is not None:
-                    connection = get_connection()
-                    try:
-                        account = connection.execute(
-                            """
-                            SELECT u.email, u.email_verified,
-                                   i.status AS institution_status
-                            FROM users u
-                            LEFT JOIN institutions i
-                                ON i.institution_id = u.institution_id
-                            WHERE u.user_id = ?
-                            """,
-                            (user["user_id"],)
-                        ).fetchone()
-                    finally:
-                        connection.close()
-
-                    if (
-                        not account
-                        or not account["email"]
-                        or not account["email_verified"]
-                        or (
-                            user["role"] != "admin"
-                            and account["institution_status"] != "approved"
-                        )
-                    ):
-                        user = None
+                user = authenticate_password(username, password)
 
                 if user is None:
                     flash(
-                        "Invalid credentials, unverified email, or institution approval pending.",
+                        "Invalid credentials, unverified email, or "
+                        "institution approval pending.",
                         "error"
                     )
-                else:
-                    session.clear()
-                    session["user_id"] = user["user_id"]
-                    session["username"] = user["username"]
-                    session["role"] = user["role"]
+                    return render_template("login.html")
 
-                    return redirect(url_for("dashboard"))
+                session.clear()
+                session["pending_login_user_id"] = user["user_id"]
+                session["pending_login_started_at"] = int(time.time())
+
+                try:
+                    challenge = start_login_otp(user["user_id"])
+                    session["pending_login_challenge"] = challenge["challenge_id"]
+                    session["login_otp_sent_at"] = int(time.time())
+                    flash("Login code sent to your registered email.", "success")
+                except Exception:
+                    app.logger.exception("Login OTP email delivery failed.")
+                    session["login_otp_sent_at"] = 0
+                    flash(
+                        "Could not send the login code. Please request "
+                        "a new code below.",
+                        "error"
+                    )
+
+                return redirect(url_for("verify_login"))
 
             except Exception:
                 app.logger.exception("Login failed.")
@@ -287,12 +275,90 @@ def create_app():
 
         return render_template("login.html")
 
+    def _login_session_expired():
+        started = session.get("pending_login_started_at", 0)
+        return int(time.time()) - started > LOGIN_SESSION_SECONDS
+
+    @app.route("/verify-login", methods=["GET", "POST"])
+    def verify_login():
+        user_id = session.get("pending_login_user_id")
+
+        if not user_id:
+            flash("Please sign in with your password first.", "error")
+            return redirect(url_for("login"))
+
+        if _login_session_expired():
+            session.clear()
+            flash("Login session expired. Please sign in again.", "error")
+            return redirect(url_for("login"))
+
+        if request.method == "POST":
+            challenge_id = session.get("pending_login_challenge")
+            otp = request.form.get("otp", "").strip()
+
+            if not challenge_id:
+                flash("Request a login code before entering an OTP.", "error")
+                return redirect(url_for("verify_login"))
+
+            try:
+                user = complete_login(user_id, challenge_id, otp)
+
+                if user is not None:
+                    session.clear()
+                    session["user_id"] = user["user_id"]
+                    session["username"] = user["username"]
+                    session["role"] = user["role"]
+                    return redirect(url_for("dashboard"))
+
+                flash("Invalid or expired login code.", "error")
+
+            except Exception:
+                app.logger.exception("Login OTP verification failed.")
+                flash("Verification service is temporarily unavailable.", "error")
+
+        return render_template("verify_login.html")
+
+    @app.route("/resend-login-otp", methods=["POST"])
+    def resend_login_otp():
+        user_id = session.get("pending_login_user_id")
+
+        if not user_id:
+            return redirect(url_for("login"))
+
+        if _login_session_expired():
+            session.clear()
+            flash("Login session expired. Please sign in again.", "error")
+            return redirect(url_for("login"))
+
+        now = int(time.time())
+        last_sent = session.get("login_otp_sent_at", 0)
+
+        if now - last_sent < LOGIN_RESEND_COOLDOWN_SECONDS:
+            flash("Please wait before requesting another code.", "error")
+            return redirect(url_for("verify_login"))
+
+        try:
+            challenge = start_login_otp(user_id)
+            session["pending_login_challenge"] = challenge["challenge_id"]
+            session["login_otp_sent_at"] = now
+            flash("New login code sent.", "success")
+
+        except Exception:
+            app.logger.exception("Login OTP resend failed.")
+            flash("Could not send login email.", "error")
+
+        return redirect(url_for("verify_login"))
+
     @app.route("/dashboard")
     def dashboard():
         user_id = session.get("user_id")
         role = session.get("role")
 
-        if not user_id or role not in ("admin", "issuer", "verifier"):
+        if not user_id:
+            # Keep any pending login/registration state intact.
+            return redirect(url_for("login"))
+
+        if role not in ("admin", "issuer", "verifier"):
             session.clear()
             return redirect(url_for("login"))
 

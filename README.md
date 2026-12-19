@@ -18,7 +18,7 @@ It combines cryptographic security mechanisms with certificate management, issue
 - **RSA Digital Signatures:** Verifies certificate authenticity and issuer identity.
 - **AES-256-GCM Encryption:** Protects sensitive stored information.
 - **QR Code Verification:** Provides convenient certificate lookup.
-- **OTP-Based Authentication:** Adds a second authentication step.
+- **Email OTP Authentication:** Password login is followed by a one-time code sent to the verified email (hashed storage, 5-minute expiry, attempt limit, resend cooldown).
 - **Role-Based Access Control:** Separates Admin, Issuer and Verifier permissions.
 - **Certificate Revocation:** Tracks and identifies revoked certificates.
 - **Merkle Tree:** Maintains integrity checkpoints for certificate records.

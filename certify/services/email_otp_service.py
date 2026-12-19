@@ -133,8 +133,13 @@ def create_email_otp(user_id, purpose):
         connection.close()
 
 
-def verify_email_otp(challenge_id, otp):
-    """Verify an OTP and prevent reuse or excessive attempts."""
+def verify_email_otp(challenge_id, otp, user_id=None, purpose=None):
+    """Verify an OTP and prevent reuse or excessive attempts.
+
+    When user_id or purpose is supplied, the challenge must belong to
+    that user and purpose; otherwise verification fails without
+    consuming an attempt.
+    """
 
     if not isinstance(challenge_id, str) or not challenge_id:
         return False
@@ -159,6 +164,12 @@ def verify_email_otp(challenge_id, otp):
         ).fetchone()
 
         if record is None:
+            return False
+
+        if user_id is not None and record["user_id"] != user_id:
+            return False
+
+        if purpose is not None and record["purpose"] != purpose:
             return False
 
         if record["consumed_at"] is not None:
