@@ -135,3 +135,76 @@ def get_institutions(status=None):
 
     finally:
         connection.close()
+
+
+def create_institution_as_admin(admin_id, institution_name, registration_number):
+    """Create an approved institution. Only active administrators may do this."""
+
+    if not isinstance(institution_name, str) or not institution_name.strip():
+        raise ValueError("Institution name is required.")
+
+    if not isinstance(registration_number, str) or not registration_number.strip():
+        raise ValueError("Registration number is required.")
+
+    institution_name = institution_name.strip()
+    registration_number = registration_number.strip()
+
+    if len(institution_name) > 150 or len(registration_number) > 50:
+        raise ValueError("Institution name or registration number is too long.")
+
+    connection = get_connection()
+
+    try:
+        admin = connection.execute(
+            """
+            SELECT role, is_active
+            FROM users
+            WHERE user_id = ?
+            """,
+            (admin_id,)
+        ).fetchone()
+
+        if not admin or admin["role"] != "admin" or not admin["is_active"]:
+            raise PermissionError("Only an active administrator can create institutions.")
+
+        cursor = connection.execute(
+            """
+            INSERT INTO institutions
+            (institution_name, registration_number, status)
+            VALUES (?, ?, 'approved')
+            """,
+            (institution_name, registration_number)
+        )
+        institution_id = cursor.lastrowid
+
+        connection.execute(
+            """
+            INSERT INTO audit_logs (user_id, action, details)
+            VALUES (?, ?, ?)
+            """,
+            (
+                admin_id,
+                "INSTITUTION_CREATED",
+                f"Institution ID: {institution_id}; Name: {institution_name}"
+            )
+        )
+
+        connection.commit()
+        return institution_id
+
+    except PermissionError:
+        connection.rollback()
+        raise
+
+    except Exception as error:
+        connection.rollback()
+
+        if "UNIQUE constraint failed" in str(error):
+            raise ValueError(
+                "An institution with this registration number already exists."
+            ) from error
+
+        raise
+
+    finally:
+        connection.close()

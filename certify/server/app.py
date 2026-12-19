@@ -1,9 +1,11 @@
+import hmac
 import os
 import secrets
 import time
+from functools import wraps
 
 from flask import (
-    Flask, jsonify, render_template, request, send_file,
+    Flask, abort, jsonify, render_template, request, send_file,
     redirect, url_for, session, flash
 )
 
@@ -22,6 +24,10 @@ from certify.services.registration_auth_service import (
 )
 from certify.services.email_auth_service import send_user_otp
 from certify.services.rbac_service import check_permission
+from certify.services.institution_service import (
+    create_institution_as_admin,
+    get_institutions,
+)
 from certify.services.verification_service import verify_certificate
 from certify.services.qr_service import generate_certificate_qr
 from certify.services.dynamic_qr_service import (
@@ -31,6 +37,96 @@ from certify.services.dynamic_qr_service import (
 
 LOGIN_RESEND_COOLDOWN_SECONDS = 60
 LOGIN_SESSION_SECONDS = 600
+
+
+ALL_ROLES = ["admin", "issuer", "verifier"]
+
+
+def _safe_next_url(value):
+    """Allow only local, relative redirect targets."""
+    if (
+        isinstance(value, str)
+        and value.startswith("/")
+        and not value.startswith("//")
+        and "\\" not in value
+    ):
+        return value
+    return None
+
+
+def _csrf_token():
+    token = session.get("csrf_token")
+
+    if not token:
+        token = secrets.token_hex(32)
+        session["csrf_token"] = token
+
+    return token
+
+
+def _csrf_valid():
+    expected = session.get("csrf_token", "")
+    supplied = request.form.get("csrf_token", "")
+
+    return bool(expected) and hmac.compare_digest(expected, supplied)
+
+
+def login_required(view):
+    """Allow only authenticated, active users; guests go to /login."""
+
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        user_id = session.get("user_id")
+
+        if not user_id:
+            if request.method == "GET":
+                target = request.path
+                if request.query_string:
+                    target += "?" + request.query_string.decode("utf-8", "ignore")
+                session["next_url"] = target
+            return redirect(url_for("login"))
+
+        try:
+            allowed = check_permission(user_id, ALL_ROLES)
+        except Exception:
+            allowed = False
+
+        if not allowed:
+            session.clear()
+            flash("Your account is inactive or access was denied.", "error")
+            return redirect(url_for("login"))
+
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def admin_required(view):
+    """Allow only active administrators. Role is checked in the database."""
+
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        user_id = session.get("user_id")
+
+        if not user_id:
+            return redirect(url_for("login"))
+
+        try:
+            is_admin = check_permission(user_id, ["admin"])
+            is_active_user = check_permission(user_id, ALL_ROLES)
+        except Exception:
+            is_admin = is_active_user = False
+
+        if not is_active_user:
+            session.clear()
+            return redirect(url_for("login"))
+
+        if not is_admin:
+            abort(403)
+
+        return view(*args, **kwargs)
+
+    return wrapped
 
 
 def get_session_secret():
@@ -79,6 +175,10 @@ def create_app():
             institution_value = request.form.get("institution_id", "").strip()
             institution_id = None
 
+            if not institution_value:
+                flash("Please select an approved university.", "error")
+                return render_template("register.html", institutions=institutions)
+
             if institution_value:
                 try:
                     institution_id = int(institution_value)
@@ -92,8 +192,6 @@ def create_app():
                     email=request.form.get("email", ""),
                     password=request.form.get("password", ""),
                     institution_id=institution_id,
-                    new_institution_name=request.form.get("new_institution_name", ""),
-                    new_registration_number=request.form.get("new_registration_number", ""),
                 )
 
                 session.clear()
@@ -249,7 +347,10 @@ def create_app():
                     )
                     return render_template("login.html")
 
+                next_url = _safe_next_url(session.get("next_url"))
                 session.clear()
+                if next_url:
+                    session["next_url"] = next_url
                 session["pending_login_user_id"] = user["user_id"]
                 session["pending_login_started_at"] = int(time.time())
 
@@ -304,11 +405,12 @@ def create_app():
                 user = complete_login(user_id, challenge_id, otp)
 
                 if user is not None:
+                    next_url = _safe_next_url(session.get("next_url"))
                     session.clear()
                     session["user_id"] = user["user_id"]
                     session["username"] = user["username"]
                     session["role"] = user["role"]
-                    return redirect(url_for("dashboard"))
+                    return redirect(next_url or url_for("dashboard"))
 
                 flash("Invalid or expired login code.", "error")
 
@@ -375,7 +477,8 @@ def create_app():
         return render_template(
             "dashboard.html",
             username=session.get("username"),
-            role=role
+            role=role,
+            is_admin=(role == "admin")
         )
 
     @app.route("/logout", methods=["POST"])
@@ -384,7 +487,38 @@ def create_app():
         flash("You have been logged out.", "success")
         return redirect(url_for("login"))
 
+    @app.route("/admin/universities/new", methods=["GET", "POST"])
+    @admin_required
+    def create_university():
+        if request.method == "POST":
+            if not _csrf_valid():
+                abort(400)
+
+            try:
+                create_institution_as_admin(
+                    session["user_id"],
+                    request.form.get("institution_name", ""),
+                    request.form.get("registration_number", ""),
+                )
+                flash("University created and approved.", "success")
+                return redirect(url_for("create_university"))
+
+            except ValueError as error:
+                flash(str(error), "error")
+            except PermissionError:
+                abort(403)
+            except Exception:
+                app.logger.exception("University creation failed.")
+                flash("University service is temporarily unavailable.", "error")
+
+        return render_template(
+            "create_university.html",
+            institutions=get_institutions(),
+            csrf_token=_csrf_token()
+        )
+
     @app.route("/verify", methods=["GET", "POST"])
+    @login_required
     def verify():
         result = None
         certificate_id = request.args.get("certificate_id", "").strip()
@@ -413,6 +547,7 @@ def create_app():
         )
 
     @app.route("/qr/<certificate_id>")
+    @login_required
     def download_qr(certificate_id):
         try:
             file_path = generate_certificate_qr(certificate_id)
@@ -427,6 +562,7 @@ def create_app():
             return jsonify({"error": "Invalid Certificate ID."}), 400
 
     @app.route("/dynamic-qr/<certificate_id>")
+    @login_required
     def dynamic_qr(certificate_id):
         try:
             image = generate_dynamic_qr_image(
@@ -444,6 +580,7 @@ def create_app():
             return jsonify({"error": "Invalid Certificate ID."}), 400
 
     @app.route("/verify-qr/<token>")
+    @login_required
     def verify_qr(token):
         certificate_id = verify_dynamic_token(token)
 

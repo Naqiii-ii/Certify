@@ -10,17 +10,24 @@
         main { max-width:850px; margin:65px auto; padding:20px; }
         .panel { background:white; padding:35px; border-radius:12px; box-shadow:0 5px 20px #00000012; }
         .role { display:inline-block; background:#dbeafe; color:#1e40af; padding:9px 15px; border-radius:20px; }
+        .links a { display:inline-block; margin:0 10px 10px 0; padding:11px 20px; border-radius:7px; background:#1d4ed8; color:white; text-decoration:none; }
         button { padding:11px 20px; border:0; border-radius:7px; background:#142d4e; color:white; cursor:pointer; }
     </style>
 </head>
 <body>
-<header><strong>CERTIFY</strong> ? Secure Dashboard</header>
+<header><strong>CERTIFY</strong> | Secure Dashboard</header>
 <main>
     <div class="panel">
         <h1>Welcome, {{ username }}</h1>
         <p>You have successfully authenticated using password and OTP.</p>
         <p>Account role: <span class="role">{{ role|upper }}</span></p>
         <p>Your session is active.</p>
+        <div class="links">
+            <a href="{{ url_for('verify') }}">Verify Certificate</a>
+            {% if is_admin %}
+            <a href="{{ url_for('create_university') }}">Create University</a>
+            {% endif %}
+        </div>
         <form method="POST" action="{{ url_for('logout') }}">
             <button type="submit">Logout</button>
         </form>

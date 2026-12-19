@@ -1,15 +1,12 @@
-from certify.server.app import create_app
-
-
-def test_qr_route_rejects_unknown_certificate():
-    client = create_app().test_client()
+def test_qr_route_rejects_unknown_certificate(user_client):
+    client = user_client
 
     response = client.get("/certificate/UNKNOWN-CERT/qr")
 
     assert response.status_code == 404
 
 
-def test_qr_image_route_returns_png(tmp_path, monkeypatch):
+def test_qr_image_route_returns_png(user_client, tmp_path, monkeypatch):
     import certify.services.qr_service as qr_service
 
     monkeypatch.setattr(
@@ -18,7 +15,7 @@ def test_qr_image_route_returns_png(tmp_path, monkeypatch):
         tmp_path / "qr_codes"
     )
 
-    client = create_app().test_client()
+    client = user_client
 
     response = client.get("/qr/ND3833")
 
@@ -26,7 +23,7 @@ def test_qr_image_route_returns_png(tmp_path, monkeypatch):
     assert response.mimetype == "image/png"
 
 
-def test_verify_by_id_route(tmp_path, monkeypatch):
+def test_verify_by_id_route(user_client, tmp_path, monkeypatch):
     import certify.security.master_key as master_key
     import certify.server.app as app_module
 
@@ -49,7 +46,7 @@ def test_verify_by_id_route(tmp_path, monkeypatch):
         }
     )
 
-    client = create_app().test_client()
+    client = user_client
 
     response = client.post(
         "/verify",
