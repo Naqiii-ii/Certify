@@ -1,97 +1,62 @@
 # CERTIFY
 
-### Digital Certificate Authentication & Verification System
+### Digital Certificate Authentication & Verification Platform
 
-**A Secure Platform for Digital Certificate Issuance, Verification, Integrity Monitoring and Fraud Detection**
+A Python/Flask platform where universities issue **digitally signed PDF certificates** and anyone can verify them **without an account**. Developed by Naqeeb Ali as an Information Security semester project (BSCS).
 
-## About the Project
+## Roles
 
-CERTIFY is a Python-based digital certificate authentication and verification system developed as an individual Information Security semester project by Naqeeb Ali.
+| Role | Account? | What they do |
+|---|---|---|
+| **CEO** | yes (created only by a setup script) | Approves/rejects university applications; manages universities, university admins and students platform-wide; views all certificates and audit logs; revokes certificates; changes platform security settings |
+| **University Admin** | yes (after CEO approval) | Manages **only their own university**: roster, student approval, certificate issuing/revoking, own audit history; manages other admins only if the CEO granted that permission |
+| **Student** | yes (after university approval) | Registers with their roll number, sees approval status, views/downloads their own certificates and QR codes |
+| **Public Verifier** | **no account** | Verifies a certificate by ID, QR code or by uploading the PDF |
 
-The system allows authorized institutions to issue digital certificates and enables third parties to verify their authenticity, integrity and current status.
+## Quick start
 
-It combines cryptographic security mechanisms with certificate management, issuer authentication and suspicious-activity monitoring to help detect forged, modified or revoked certificates.
+```bash
+python -m venv .venv && .venv\Scripts\activate        # Windows (use source .venv/bin/activate on Linux/macOS)
+pip install -r requirements.txt
+copy .env.example .env                                  # then fill in SMTP + secrets (never commit .env)
 
-## Key Features
+python -m certify.scripts.migrate --dry-run             # existing database? review first (nothing is changed)
+python -m certify.scripts.migrate                       # verified backup, then migrate
+python -m certify.scripts.create_ceo                    # create the CEO (password prompt is hidden)
+python run.py                                           # http://127.0.0.1:5000
 
-- **SHA-256 Hashing:** Detects unauthorized modifications to certificate data.
-- **RSA Digital Signatures:** Verifies certificate authenticity and issuer identity.
-- **AES-256-GCM Encryption:** Protects sensitive stored information.
-- **QR Code Verification:** Provides convenient certificate lookup.
-- **Email OTP Authentication:** Password login is followed by a one-time code sent to the verified email (hashed storage, 5-minute expiry, attempt limit, resend cooldown).
-- **Role-Based Access Control:** Separates Admin, Issuer and Verifier permissions.
-- **University Affiliation:** Certificate verification requires a server-verified student record at an approved university (see docs/STUDENT_RECORDS.md).
-- **Certificate Revocation:** Tracks and identifies revoked certificates.
-- **Merkle Tree:** Maintains integrity checkpoints for certificate records.
-- **Rule-Based Fraud Detection:** Flags suspicious certificate conditions.
-- **Security Audit Logs:** Records important system activities.
+python -m pytest -q                                     # run the automated tests
+```
 
-## Technology Stack
+`run.py` refuses to start on an outdated database and never migrates silently. An existing legacy admin account becomes an **inactive** CEO record during migration; activate it with `python -m certify.scripts.create_ceo --promote USERNAME`.
 
-| Technology | Purpose |
-|---|---|
-| Python | Core development |
-| SQLite | Database |
-| SHA-256 | Data integrity |
-| RSA | Digital signatures |
-| AES-256-GCM | Data encryption |
-| QR Code | Certificate lookup |
-| OTP | Multi-factor authentication |
-| Nmap | Network security inspection |
-| Wireshark | Network traffic analysis |
+## Security features (implemented and covered by automated tests)
 
-## System Roles
+- **SHA-256** fingerprint of the final certificate PDF; **RSA-3072 (PSS) digital signature** with a per-university key
+- **AES-256-GCM** encryption of stored PDFs, certificate metadata and private keys, with **HKDF** purpose-separated keys (old records stay readable)
+- **Email OTP** at registration and login (hashed codes, 5-minute expiry, attempt limits, resend cooldown, hourly email cap)
+- Server-side **role checks read from the database on every request** (session never stores the role), cross-university isolation, IDOR protection
+- **Global CSRF** protection, login rate limiting (per account and per IP), idle/absolute **session timeouts**, secure cookie flags, CSP + security headers
+- Parameterized SQL everywhere; PDF text rendered through a canvas (no markup injection)
+- Soft removal/deactivation (history is never deleted); sensitive actions are **audited**
+- Versioned database **migrations with verified backups**, rollback and restore
 
-1. **System Administrator:** Manages institutions, issuer accounts and administrative operations.
-2. **Institution / Issuer:** Authenticates and issues digital certificates.
-3. **Verifier:** Checks certificate authenticity, integrity and status.
+See [docs/PLATFORM.md](docs/PLATFORM.md) for workflows, database design, security model, migration and limitations.
 
-## Verification Results
+## Verification results
 
-- Verified
-- Invalid / Tampered
-- Revoked
-- Requires Review
+Valid · Invalid digital signature · Modified document · Revoked · Certificate not found · Issuer suspended or not approved. Public results show only: student name, degree/program, issuing university, issue date, status. Roll numbers, emails and other records are never shown.
 
-## Project Architecture
+## Technology
 
-The system follows a Python client-server architecture with a SQLite database.
+Python 3, Flask, SQLite, `cryptography` (RSA, AES-GCM, HKDF), ReportLab (PDF), qrcode, pytest.
 
-Its major components include:
+## Scope and limitations
 
-- Client Application
-- Server and Authentication
-- Cryptographic Security Engine
-- Certificate Management Services
-- Trust and Monitoring Engine
-- Database Layer
+See [docs/PLATFORM.md](docs/PLATFORM.md#limitations). Network-level testing tools (e.g. Nmap, Wireshark) and manual penetration testing are **not** part of the automated suite and no results from them are claimed here.
 
-## Project Development Phases
+## Educational notice
 
-1. Requirements and Design
-2. Core Development
-3. Cryptographic Security
-4. Trust and Monitoring
-5. Security Testing
-6. Network Demonstration
-7. Final Validation
+This project is for education and controlled demonstrations.
 
-## Scope and Limitations
-
-CERTIFY focuses on online certificate verification through its server. Offline verification, blockchain, AI-based fraud prediction and a full independent institutional PKI are outside the current project scope.
-
-Fraud detection will use predefined rules rather than machine learning.
-
-## Security Notice
-
-This project is developed for educational purposes and controlled Information Security demonstrations. Security testing will be performed only in authorized environments.
-
-## Project Author
-
-**Naqeeb Ali**
-
-
-
----
-
-**CERTIFY — Building Trust in Digital Certificates.**
+**Author:** Naqeeb Ali

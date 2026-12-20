@@ -1,3 +1,5 @@
+> **Superseded.** This document describes the earlier Admin / Issuer / Verifier design. The current roles, workflows and database are described in [PLATFORM.md](PLATFORM.md).
+
 # CERTIFY — System Architecture
 
 **Project:** Digital Certificate Authentication & Verification System  
