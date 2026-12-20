@@ -1,0 +1,17 @@
+{% extends "university/base.html" %}
+{% block title %}University Profile{% endblock %}
+{% block page %}
+<div class="panel">
+    <h1>University Profile</h1>
+    <p class="muted">Name, registration number, official email and status are managed by the CEO.</p>
+    <p><b>{{ profile.institution_name }}</b> · Reg. no. {{ profile.registration_number }} · {{ profile.official_email or '-' }} · <span class="badge ok">{{ profile.status }}</span></p>
+    <form method="POST" action="{{ url_for('university_profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Contact phone *</label><input name="contact_phone" maxlength="40" required value="{{ profile.contact_phone or '' }}">
+        <label>Address</label><input name="address" maxlength="300" value="{{ profile.address or '' }}">
+        <label>Website</label><input name="website" maxlength="200" value="{{ profile.website or '' }}">
+        <label>Description</label><textarea name="description" rows="4" maxlength="2000">{{ profile.description or '' }}</textarea>
+        <button class="primary" type="submit">Save</button>
+    </form>
+</div>
+{% endblock %}

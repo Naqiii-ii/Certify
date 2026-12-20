@@ -287,3 +287,51 @@ def list_students(actor_id, institution_id=None, registration_status=None):
         return [dict(r) for r in connection.execute(sql, params).fetchall()]
     finally:
         connection.close()
+
+
+# ------------------------------------------------- university profile
+
+def get_university_profile(actor_id):
+    connection = get_connection()
+    try:
+        actor = load_actor(connection, actor_id, "university_admin")
+        row = connection.execute(
+            "SELECT institution_id, institution_name, registration_number, "
+            "official_email, contact_phone, address, website, description, "
+            "status, accepts_registrations FROM institutions "
+            "WHERE institution_id = ?", (actor["institution_id"],)).fetchone()
+        return dict(row)
+    finally:
+        connection.close()
+
+
+def update_university_profile(actor_id, contact_phone, address, website,
+                              description):
+    """Admins may edit contact details only - never name, registration
+    number, official email or status (those need the CEO)."""
+
+    values = [(v or "").strip() for v in
+              (contact_phone, address, website, description)]
+    limits = (40, 300, 200, 2000)
+    if not values[0]:
+        raise ValueError("Contact phone is required.")
+    if any(len(v) > m for v, m in zip(values, limits)):
+        raise ValueError("One of the fields is too long.")
+    if values[2] and not re.match(r"^https?://", values[2], re.I):
+        raise ValueError("Website must start with http:// or https://.")
+
+    connection = get_connection()
+    ok = False
+    try:
+        begin(connection)
+        actor = load_actor(connection, actor_id, "university_admin")
+        connection.execute(
+            "UPDATE institutions SET contact_phone = ?, address = ?, "
+            "website = ?, description = ? WHERE institution_id = ?",
+            (values[0], values[1] or None, values[2] or None,
+             values[3] or None, actor["institution_id"]))
+        audit(connection, actor_id, "UNIVERSITY_PROFILE_UPDATED",
+              "Contact details updated", actor["institution_id"])
+        ok = True
+    finally:
+        finish(connection, ok)

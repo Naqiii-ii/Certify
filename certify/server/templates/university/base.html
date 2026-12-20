@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block width %}1100px{% endblock %}
+{% block content %}
+<div class="panel" style="padding:14px 20px">
+    <nav class="sub">
+        <a href="{{ url_for('university_dashboard') }}">Overview</a>
+        <a href="{{ url_for('university_requests') }}">Registration requests</a>
+        <a href="{{ url_for('university_students') }}">Students</a>
+        <a href="{{ url_for('university_certificates') }}">Certificates</a>
+        <a href="{{ url_for('university_profile') }}">University profile</a>
+        {% if current_user.can_manage_admins %}<a href="{{ url_for('university_admins') }}">Administrators</a>{% endif %}
+        <a href="{{ url_for('university_audit') }}">Audit history</a>
+    </nav>
+</div>
+{% block page %}{% endblock %}
+{% endblock %}

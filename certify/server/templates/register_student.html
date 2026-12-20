@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Student Registration{% endblock %}
+{% block width %}620px{% endblock %}
+{% block content %}
+<div class="panel">
+    <h1>Student Registration</h1>
+    <p class="muted">Your details must match the records your university holds. A verification code is sent to the email address your university has on file, then your university administrator approves your registration.</p>
+    <form method="POST" action="{{ url_for('register_student_page') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="institution_id">University *</label>
+        <select id="institution_id" name="institution_id" required>
+            <option value="">Select your university</option>
+            {% for u in universities %}<option value="{{ u.institution_id }}" {{ 'selected' if form.get('institution_id') == u.institution_id|string }}>{{ u.institution_name }}</option>{% endfor %}
+        </select>
+        <label for="full_name">Full name (as on university records) *</label>
+        <input id="full_name" name="full_name" maxlength="200" required value="{{ form.get('full_name', '') }}">
+        <label for="student_number">Roll number *</label>
+        <input id="student_number" name="student_number" maxlength="200" required value="{{ form.get('student_number', '') }}">
+        <label for="email">Email *</label>
+        <input id="email" name="email" type="email" maxlength="200" required value="{{ form.get('email', '') }}">
+        <label for="username">Username *</label>
+        <input id="username" name="username" maxlength="40" required autocomplete="username" value="{{ form.get('username', '') }}">
+        <label for="password">Password * (at least 10 characters)</label>
+        <input id="password" name="password" type="password" minlength="10" required autocomplete="new-password">
+        <button class="primary" type="submit">Register</button>
+    </form>
+    <p class="muted">Already registered? <a href="{{ url_for('login') }}">Login</a></p>
+</div>
+{% endblock %}

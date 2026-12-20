@@ -1,10 +1,10 @@
+from certify.services.student_service import get_student_profile
 from flask import redirect, render_template, url_for
 
 from certify.server.security import (
     current_user,
     login_required,
     student_required,
-    university_admin_required,
 )
 
 DASHBOARD_ENDPOINTS = {
@@ -21,16 +21,10 @@ def register_dashboard_routes(app):
     def dashboard():
         return redirect(url_for(DASHBOARD_ENDPOINTS[current_user()["role"]]))
 
-    @app.route("/university")
-    @university_admin_required
-    def university_dashboard():
-        return render_template(
-            "placeholder_dashboard.html", title="University Admin Dashboard"
-        )
-
     @app.route("/student")
     @student_required
     def student_dashboard():
         return render_template(
-            "placeholder_dashboard.html", title="Student Dashboard"
+            "student_dashboard.html",
+            profile=get_student_profile(current_user()["user_id"])
         )

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard{% endblock %}
+{% block content %}
+<div class="panel">
+    <h1>Student Dashboard</h1>
+    {% if profile %}
+    <p>Welcome, <b>{{ profile.full_name }}</b> · Roll no. {{ profile.student_number }} · {{ profile.institution_name }}</p>
+    <p>Registration status:
+        <span class="badge {{ 'ok' if profile.registration_status == 'approved' else ('bad' if profile.registration_status == 'rejected' else '') }}">{{ profile.registration_status }}</span>
+        {% if profile.status != 'active' %}<span class="badge bad">account {{ profile.status }}</span>{% endif %}
+    </p>
+    {% if profile.registration_status == 'pending' %}
+        <p class="muted">Your university administrator has not approved your registration yet. Certificates appear here after approval.</p>
+    {% elif profile.registration_status == 'rejected' %}
+        <p class="muted">Your registration was not approved.{% if profile.review_note %} Reason: {{ profile.review_note }}{% endif %} Please contact your university.</p>
+    {% endif %}
+    {% else %}
+    <p class="muted">No student record is linked to this account.</p>
+    {% endif %}
+</div>
+{% block certificates %}{% endblock %}
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "university/base.html" %}
+{% block title %}Students{% endblock %}
+{% block page %}
+<div class="panel">
+    <h1>Students</h1>
+    <div class="table-wrap"><table>
+        <tr><th>Roll no.</th><th>Name</th><th>Registration</th><th>Status</th><th>Actions</th></tr>
+        {% for s in students %}
+        <tr><td>{{ s.student_number }}</td><td>{{ s.full_name }}<br><span class="muted">{{ s.email }}</span></td>
+        <td>{{ s.registration_status }}</td>
+        <td><span class="badge {{ 'ok' if s.status == 'active' else 'bad' }}">{{ s.status }}</span></td>
+        <td class="row-actions">
+            {% if s.status == 'active' %}<form method="POST" action="{{ url_for('university_student_action', student_id=s.student_id, action='deactivate') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary small" type="submit">Deactivate</button></form>{% endif %}
+            {% if s.status == 'inactive' %}<form method="POST" action="{{ url_for('university_student_action', student_id=s.student_id, action='reactivate') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary small" type="submit">Reactivate</button></form>{% endif %}
+            {% if s.status != 'removed' %}<form method="POST" action="{{ url_for('university_student_action', student_id=s.student_id, action='remove') }}" onsubmit="return confirm('Remove this student? Records are kept.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger" type="submit">Remove</button></form>{% endif %}
+        </td></tr>
+        {% else %}<tr><td colspan="5" class="muted">No students on the roster yet.</td></tr>{% endfor %}
+    </table></div>
+</div>
+<div class="panel">
+    <h2>Register a student</h2>
+    <p class="muted">Add the student to your roster. They then register themselves with matching details and you approve them.</p>
+    <form method="POST" action="{{ url_for('university_add_student') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Roll number</label><input name="student_number" maxlength="200" required>
+        <label>Full name</label><input name="full_name" maxlength="200" required>
+        <label>Email</label><input name="email" type="email" maxlength="200" required>
+        <button class="primary" type="submit">Add student</button>
+    </form>
+</div>
+<div class="panel">
+    <h2>Import roster (CSV)</h2>
+    <p class="muted">Columns: <code>student_number, full_name, email</code> (max 5000 rows).</p>
+    <form method="POST" action="{{ url_for('university_import_students') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="file" name="file" accept=".csv,text/csv" required>
+        <button class="primary" type="submit">Import</button>
+    </form>
+</div>
+{% endblock %}
