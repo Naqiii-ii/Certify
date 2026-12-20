@@ -1,4 +1,3 @@
-import re
 import base64
 import binascii
 import hashlib
@@ -8,6 +7,8 @@ from io import BytesIO
 
 import qrcode
 
+from certify.security.certificate_id import is_valid_certificate_id
+from certify.security.kdf import PURPOSE_QR_TOKENS, derive_key
 from certify.security.master_key import get_master_key
 
 
@@ -20,7 +21,7 @@ def generate_dynamic_token(certificate_id):
 
     certificate_id = certificate_id.strip()
 
-    if not re.fullmatch(r"[A-Z]{2}[0-9]{4}", certificate_id):
+    if not is_valid_certificate_id(certificate_id):
         raise ValueError("Invalid Certificate ID.")
 
     encoded_id = base64.urlsafe_b64encode(
@@ -31,7 +32,7 @@ def generate_dynamic_token(certificate_id):
     message = f"{encoded_id}.{time_slot}".encode("utf-8")
 
     signature = hmac.new(
-        get_master_key(),
+        derive_key(get_master_key(), PURPOSE_QR_TOKENS),
         message,
         hashlib.sha256
     ).hexdigest()
@@ -53,7 +54,7 @@ def verify_dynamic_token(token):
         message = f"{encoded_id}.{time_slot}".encode("utf-8")
 
         expected_signature = hmac.new(
-            get_master_key(),
+            derive_key(get_master_key(), PURPOSE_QR_TOKENS),
             message,
             hashlib.sha256
         ).hexdigest()
@@ -67,7 +68,7 @@ def verify_dynamic_token(token):
             padded_id
         ).decode("utf-8")
 
-        return certificate_id if re.fullmatch(r"[A-Z]{2}[0-9]{4}", certificate_id) else None
+        return certificate_id if is_valid_certificate_id(certificate_id) else None
 
     except (ValueError, TypeError, UnicodeDecodeError, binascii.Error):
         return None

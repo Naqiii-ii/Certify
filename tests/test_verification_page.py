@@ -18,8 +18,8 @@ def test_empty_certificate_id_is_rejected(public_client):
         data={"certificate_id": ""}
     )
 
-    assert response.status_code == 200
-    assert b"Please enter a Certificate ID." in response.data
+    assert response.status_code == 400
+    assert b"Enter a Certificate ID or upload" in response.data
 
 
 def test_unknown_certificate_returns_not_found(public_client, tmp_path, monkeypatch):
@@ -37,4 +37,4 @@ def test_unknown_certificate_returns_not_found(public_client, tmp_path, monkeypa
     )
 
     assert response.status_code == 200
-    assert b"Not Found" in response.data
+    assert b"Certificate not found" in response.data

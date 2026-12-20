@@ -1,161 +1,49 @@
-﻿<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CERTIFY | Verify Certificate</title>
-    <style>
-        body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-            background: #f1f5f9;
-            color: #172554;
-        }
-        header {
-            background: #142d4e;
-            color: white;
-            padding: 22px 8%;
-        }
-        main {
-            max-width: 650px;
-            margin: 70px auto;
-            padding: 20px;
-        }
-        .panel {
-            background: white;
-            padding: 35px;
-            border-radius: 12px;
-            box-shadow: 0 5px 20px #00000012;
-        }
-        input {
-            width: 100%;
-            box-sizing: border-box;
-            padding: 13px;
-            margin: 12px 0;
-            border: 1px solid #cbd5e1;
-            border-radius: 6px;
-        }
-        button {
-            background: #142d4e;
-            color: white;
-            border: 0;
-            border-radius: 6px;
-            padding: 13px 22px;
-            cursor: pointer;
-        }
-        .result {
-            margin-top: 25px;
-            padding: 18px;
-            background: #f1f5f9;
-            border-radius: 8px;
-            overflow-wrap: anywhere;
-        }
-        .verified {
-            color: #166534;
-            font-weight: bold;
-        }
-        .failed {
-            color: #b91c1c;
-            font-weight: bold;
-        }
-        .qr {
-            display: block;
-            width: 220px;
-            height: 220px;
-            margin: 20px auto;
-        }
-        .qr-section {
-            text-align: center;
-            margin-top: 25px;
-            padding: 20px;
-            background: #f8fafc;
-            border-radius: 10px;
-        }
-        a { color: #1d4ed8; }
-    </style>
-</head>
-<body>
-    <header>
-        <strong>CERTIFY</strong>
-        <span style="float:right">Certificate Verification</span>
-    </header>
+{% extends "base.html" %}
+{% block title %}Verify a Certificate{% endblock %}
+{% block width %}720px{% endblock %}
+{% block content %}
+<div class="panel">
+    <h1>Verify a Certificate</h1>
+    <p>No account is needed. Enter the Certificate ID, scan the QR code on the certificate, and/or upload the certificate PDF to check that it is genuine and unchanged.</p>
 
-    <main>
-        <div class="panel">
-            <h1>Verify a Certificate</h1>
-            <p>Enter the Certificate ID to check its authenticity and current status.</p>
+    {% if error %}<div class="message error">{{ error }}</div>{% endif %}
 
-            <form method="POST" action="/verify">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <label for="certificate_id">Certificate ID</label>
-                <input
-                    type="text"
-                    id="certificate_id"
-                    name="certificate_id"
-                    value="{{ certificate_id }}"
-                    placeholder="Enter Certificate ID"
-                    required
-                >
-                <button type="submit">Verify Certificate</button>
-            </form>
+    <form method="POST" action="{{ url_for('verify') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="certificate_id">Certificate ID</label>
+        <input type="text" id="certificate_id" name="certificate_id" maxlength="60" value="{{ certificate_id }}" placeholder="e.g. CERT-ABCDE-FGHIJ-KLMNO-PQRST" autocomplete="off">
+        <label for="pdf">Certificate PDF (optional, max {{ max_mb }} MB)</label>
+        <input type="file" id="pdf" name="pdf" accept=".pdf,application/pdf">
+        <p class="muted">The file is only fingerprinted (SHA-256) and compared; it is not stored.</p>
+        <button class="primary" type="submit">Verify</button>
+    </form>
+</div>
 
-            {% if result %}
-            <div class="result">
-                <h3>Verification Result</h3>
+{% if result %}
+<div class="panel" id="result">
+    <h2>Verification result</h2>
+    <p><span class="badge {{ 'ok' if result.ok else 'bad' }}" style="font-size:15px">{{ result.label }}</span></p>
+    <p>{{ result.message }}</p>
 
-                {% if result.status == "Verified" %}
-                    <p class="verified">Status: Verified</p>
-
-                    <h4>Certificate Information</h4>
-
-                    <p><strong>Certificate ID:</strong> {{ certificate_id }}</p>
-                    <p><strong>Student Name:</strong> {{ result.certificate.get('student_name', '') }}</p>
-                    <p><strong>Degree:</strong> {{ result.certificate.get('degree', '') }}</p>
-                    <p><strong>Institution:</strong> {{ result.certificate.get('institution', '') }}</p>
-
-                    <div class="qr-section">
-                        <h3>30-Second Dynamic QR</h3>
-                        <p>Scan this QR code to verify the certificate.</p>
-
-                        <img
-                            id="dynamic-qr"
-                            class="qr"
-                            src="{{ url_for('dynamic_qr', certificate_id=certificate_id) }}"
-                            alt="Dynamic certificate verification QR code"
-                        >
-
-                        <p>Next refresh in <strong id="countdown">30</strong> seconds</p>
-                        <p><small>QR code refreshes automatically.</small></p>
-                    </div>
-                {% else %}
-                    <p class="failed">Status: {{ result.status }}</p>
-                {% endif %}
-            </div>
-            {% endif %}
-
-            <p><a href="/">Back to Home</a></p>
-        </div>
-    </main>
-
-    {% if result and result.status == "Verified" %}
-    <script nonce="{{ csp_nonce }}">
-        const qrImage = document.getElementById("dynamic-qr");
-        const countdown = document.getElementById("countdown");
-
-        function refreshDynamicQR() {
-            const now = Math.floor(Date.now() / 1000);
-            const secondsRemaining = 30 - (now % 30);
-
-            countdown.textContent = secondsRemaining;
-
-            if (secondsRemaining === 30) {
-                qrImage.src = "{{ url_for('dynamic_qr', certificate_id=certificate_id) }}?t=" + Date.now();
-            }
-        }
-
-        refreshDynamicQR();
-        setInterval(refreshDynamicQR, 1000);
-    </script>
+    {% if result.uploaded == 'match' %}
+        <p class="message success">The uploaded PDF is identical to the original issued by the university.</p>
+    {% elif result.uploaded == 'mismatch' %}
+        <p class="message error">The uploaded PDF does not match the issued original.</p>
+    {% elif result.uploaded == 'not_available' %}
+        <p class="message">This older certificate has no PDF on record, so the file could not be compared.</p>
     {% endif %}
-</body>
-</html>
+
+    {% if result.certificate %}
+    <table>
+        <tr><th>Certificate ID</th><td><code>{{ result.certificate_id }}</code></td></tr>
+        <tr><th>Student name</th><td>{{ result.certificate.student_name or '-' }}</td></tr>
+        <tr><th>Degree</th><td>{{ result.certificate.degree or '-' }}</td></tr>
+        {% if result.certificate.program %}<tr><th>Program</th><td>{{ result.certificate.program }}</td></tr>{% endif %}
+        <tr><th>Issuing university</th><td>{{ result.certificate.university }}</td></tr>
+        <tr><th>Issue date</th><td>{{ result.certificate.issue_date }}</td></tr>
+        <tr><th>Certificate status</th><td>{{ result.certificate.status }}</td></tr>
+    </table>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

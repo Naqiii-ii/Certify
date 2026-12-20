@@ -1,4 +1,3 @@
-import re
 import os
 from pathlib import Path
 from urllib.parse import quote
@@ -6,6 +5,7 @@ from urllib.parse import quote
 import qrcode
 
 from certify.config import STORAGE_DIR
+from certify.security.certificate_id import is_valid_certificate_id
 
 
 QR_DIRECTORY = STORAGE_DIR / "qr_codes"
@@ -19,7 +19,7 @@ def generate_certificate_qr(certificate_id, base_url=None):
 
     certificate_id = certificate_id.strip()
 
-    if not re.fullmatch(r"[A-Z]{2}[0-9]{4}", certificate_id):
+    if not is_valid_certificate_id(certificate_id):
         raise ValueError("Invalid Certificate ID.")
 
     base_url = (
@@ -52,7 +52,7 @@ def read_qr_reference(certificate_id):
 
     certificate_id = certificate_id.strip()
 
-    if not re.fullmatch(r"[A-Z]{2}[0-9]{4}", certificate_id):
+    if not is_valid_certificate_id(certificate_id):
         raise ValueError("Invalid Certificate ID.")
 
     return certificate_id
