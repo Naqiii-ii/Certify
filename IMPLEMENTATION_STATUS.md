@@ -1,6 +1,6 @@
 # CERTIFY — IMPLEMENTATION STATUS (continuation record)
 
-_Last updated: 2026-12-20 — all planned tasks implemented; awaiting user review/merge decision._
+_Last updated: 2026-12-20 — FINAL. All tasks implemented, tested (468 passed) and merged into main by user instruction._
 
 ## 1. Objective
 Modify the existing CERTIFY app (Flask + SQLite + RSA/SHA-256/AES-GCM) for **CEO**, **University Admin**, **Student**, **Public Verifier (no account)**, with minimal rewrites of working crypto/OTP code. Public verification must stay login-free.
@@ -23,7 +23,7 @@ Routes in `certify/server/` (auth, registration, ceo, university, certificate, p
 - No Nmap/Wireshark/penetration testing was performed (docs make no such claims).
 - Real SMTP delivery not exercised (tests capture emails).
 - Fraud/Merkle/alert services exist but are not wired into the web UI (pre-existing).
-- `feature/...` branch is NOT merged into main (needs user OK).
+- (none) Feature branch merged into main on the user's instruction.
 
 ## 5. Exact stopping point
 Everything above is committed and pushed to the feature branch. Nothing is half-done.
@@ -48,11 +48,11 @@ Windows: `.\.venv\Scripts\python.exe -m pytest -q`
 ## 10. Next steps (for a new session)
 1. `git checkout feature/ceo-university-student-platform && python -m pytest -q` (expect 468 passed).
 2. Run the migration on the real database as in §7, create the CEO, click through the UI.
-3. Fix anything found; when satisfied, merge to main (user decision).
+3. Fix anything found. (Merge into main already done.)
 
 ## 11. Git
 Branch `feature/ceo-university-student-platform`; code checkpoint commit `c994ced` (later commits may only touch this file).
-Pushed to origin; `main` untouched.
+Pushed to origin and merged into `main` (see final main hash in the chat reply / `git log main -1`). requirements.txt now includes reportlab and pypdf; .env.example documents CERTIFY_PUBLIC_URL, CERTIFY_COOKIE_SECURE, CERTIFY_SECRET_KEY.
 
 ## 12. Migration applied?
 No — not on the user's real database.
