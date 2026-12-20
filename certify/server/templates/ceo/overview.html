@@ -1,0 +1,19 @@
+{% extends "ceo/base.html" %}
+{% block title %}CEO Dashboard{% endblock %}
+{% block page %}
+<div class="panel">
+    <h1>CEO Dashboard</h1>
+    <p>Welcome, {{ current_user.full_name or current_user.username }}.</p>
+    <div class="grid">
+        <div class="stat"><b>{{ stats.pending_applications }}</b>Applications awaiting review</div>
+        <div class="stat"><b>{{ stats.universities }}</b>Active universities</div>
+        <div class="stat"><b>{{ stats.admins }}</b>Active university admins</div>
+        <div class="stat"><b>{{ stats.students }}</b>Active students</div>
+        <div class="stat"><b>{{ stats.certificates }}</b>Certificates issued</div>
+        <div class="stat"><b>{{ stats.revoked }}</b>Revoked certificates</div>
+    </div>
+    {% if stats.pending_applications %}
+    <a class="button" href="{{ url_for('ceo_applications', status='pending') }}">Review applications</a>
+    {% endif %}
+</div>
+{% endblock %}

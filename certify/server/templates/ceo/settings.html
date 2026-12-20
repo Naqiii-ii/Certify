@@ -1,0 +1,16 @@
+{% extends "ceo/base.html" %}
+{% block title %}Platform Settings{% endblock %}
+{% block page %}
+<div class="panel">
+    <h1>Platform Security Settings</h1>
+    {% for key, value in settings.items() %}
+    <form method="POST" action="{{ url_for('ceo_settings') }}" style="margin-bottom:14px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="key" value="{{ key }}">
+        <label for="s-{{ key }}">{{ labels[key] }}</label>
+        <input id="s-{{ key }}" name="value" type="number" value="{{ value }}" required style="width:140px;display:inline-block">
+        <button class="primary small" type="submit">Save</button>
+    </form>
+    {% endfor %}
+</div>
+{% endblock %}

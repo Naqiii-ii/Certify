@@ -1,7 +1,6 @@
 from flask import redirect, render_template, url_for
 
 from certify.server.security import (
-    ceo_required,
     current_user,
     login_required,
     student_required,
@@ -21,13 +20,6 @@ def register_dashboard_routes(app):
     @login_required
     def dashboard():
         return redirect(url_for(DASHBOARD_ENDPOINTS[current_user()["role"]]))
-
-    @app.route("/ceo")
-    @ceo_required
-    def ceo_dashboard():
-        return render_template(
-            "placeholder_dashboard.html", title="CEO Dashboard"
-        )
 
     @app.route("/university")
     @university_admin_required

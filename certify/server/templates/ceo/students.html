@@ -1,0 +1,29 @@
+{% extends "ceo/base.html" %}
+{% block title %}Students{% endblock %}
+{% block page %}
+<div class="panel">
+    <h1>Students (all universities)</h1>
+    <form method="GET" style="margin-bottom:12px">
+        <select name="institution_id" onchange="this.form.submit()" style="width:auto">
+            <option value="">All universities</option>
+            {% for u in universities %}<option value="{{ u.institution_id }}" {{ 'selected' if u.institution_id == institution_id }}>{{ u.institution_name }}</option>{% endfor %}
+        </select>
+        <noscript><button class="primary small" type="submit">Filter</button></noscript>
+    </form>
+    <div class="table-wrap"><table>
+        <tr><th>Roll no.</th><th>Name</th><th>University</th><th>Registration</th><th>Status</th><th>Actions</th></tr>
+        {% for s in students %}
+        <tr>
+            <td>{{ s.student_number }}</td><td>{{ s.full_name }}<br><span class="muted">{{ s.email }}</span></td>
+            <td>{{ s.institution_name }}</td><td>{{ s.registration_status }}</td>
+            <td><span class="badge {{ 'ok' if s.status == 'active' else 'bad' }}">{{ s.status }}</span></td>
+            <td class="row-actions">
+                {% if s.status == 'active' %}<form method="POST" action="{{ url_for('ceo_student_action', student_id=s.student_id, action='deactivate') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary small" type="submit">Deactivate</button></form>{% endif %}
+                {% if s.status == 'inactive' %}<form method="POST" action="{{ url_for('ceo_student_action', student_id=s.student_id, action='reactivate') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary small" type="submit">Reactivate</button></form>{% endif %}
+                {% if s.status != 'removed' %}<form method="POST" action="{{ url_for('ceo_student_action', student_id=s.student_id, action='remove') }}" onsubmit="return confirm('Remove this student? Records are kept.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger" type="submit">Remove</button></form>{% endif %}
+            </td>
+        </tr>
+        {% else %}<tr><td colspan="6" class="muted">No students.</td></tr>{% endfor %}
+    </table></div>
+</div>
+{% endblock %}
