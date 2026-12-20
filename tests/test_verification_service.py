@@ -36,7 +36,7 @@ def setup_certificate(tmp_path, monkeypatch):
         (institution_id, username, password_hash, role)
         VALUES (?, ?, ?, ?)
         """,
-        (institution_id, "issuer_test", "test_hash", "issuer")
+        (institution_id, "issuer_test", "test_hash", "university_admin")
     ).lastrowid
 
     connection.commit()

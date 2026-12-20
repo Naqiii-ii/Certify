@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block width %}1150px{% endblock %}
+{% block content %}
+<div class="panel" style="padding:14px 20px">
+    <nav class="sub">
+        <a href="{{ url_for('ceo_dashboard') }}">Overview</a>
+        <a href="{{ url_for('ceo_applications') }}">Applications</a>
+        <a href="{{ url_for('ceo_universities') }}">Universities</a>
+        <a href="{{ url_for('ceo_admins') }}">University admins</a>
+        <a href="{{ url_for('ceo_students') }}">Students</a>
+        <a href="{{ url_for('ceo_certificates') }}">Certificates</a>
+        <a href="{{ url_for('ceo_audit') }}">Audit log</a>
+        <a href="{{ url_for('ceo_settings') }}">Settings</a>
+    </nav>
+</div>
+{% block page %}{% endblock %}
+{% endblock %}

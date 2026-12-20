@@ -1,0 +1,17 @@
+{% extends "university/base.html" %}
+{% block title %}Registration Requests{% endblock %}
+{% block page %}
+<div class="panel">
+    <h1>Student Registration Requests</h1>
+    <div class="table-wrap"><table>
+        <tr><th>Roll no.</th><th>Name</th><th>Email</th><th>Decision</th></tr>
+        {% for s in students %}
+        <tr><td>{{ s.student_number }}</td><td>{{ s.full_name }}</td><td>{{ s.email }}</td>
+        <td>
+            <form method="POST" action="{{ url_for('university_student_action', student_id=s.student_id, action='approve') }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary small" type="submit">Approve</button></form>
+            <form method="POST" action="{{ url_for('university_student_action', student_id=s.student_id, action='reject') }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="note" placeholder="Reason" maxlength="500" style="width:170px;display:inline-block"><button class="danger" type="submit">Reject</button></form>
+        </td></tr>
+        {% else %}<tr><td colspan="4" class="muted">No pending requests.</td></tr>{% endfor %}
+    </table></div>
+</div>
+{% endblock %}

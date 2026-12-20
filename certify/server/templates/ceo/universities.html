@@ -1,0 +1,43 @@
+{% extends "ceo/base.html" %}
+{% block title %}Universities{% endblock %}
+{% block page %}
+<div class="panel">
+    <h1>Universities</h1>
+    <div class="table-wrap"><table>
+        <tr><th>Name</th><th>Reg. no.</th><th>Status</th><th>Admins</th><th>Students</th><th>Student registration</th><th>Actions</th></tr>
+        {% for u in universities %}
+        <tr>
+            <td>{{ u.institution_name }}<br><span class="muted">{{ u.official_email or '' }}</span></td>
+            <td>{{ u.registration_number }}</td>
+            <td><span class="badge {{ 'ok' if u.status == 'approved' else ('bad' if u.status in ('suspended','removed','rejected') else '') }}">{{ u.status }}</span></td>
+            <td>{{ u.admin_count }}</td><td>{{ u.student_count }}</td>
+            <td>
+                {% if u.status == 'approved' %}
+                <form method="POST" action="{{ url_for('ceo_university_registrations', institution_id=u.institution_id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="enabled" value="{{ 0 if u.accepts_registrations else 1 }}">
+                    {{ 'Open' if u.accepts_registrations else 'Closed' }}
+                    <button class="secondary small" type="submit">{{ 'Close' if u.accepts_registrations else 'Open' }}</button>
+                </form>
+                {% else %}-{% endif %}
+            </td>
+            <td class="row-actions">
+                {% if u.status == 'approved' %}<form method="POST" action="{{ url_for('ceo_university_action', institution_id=u.institution_id, action='suspend') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary small" type="submit">Deactivate</button></form>{% endif %}
+                {% if u.status == 'suspended' %}<form method="POST" action="{{ url_for('ceo_university_action', institution_id=u.institution_id, action='reactivate') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary small" type="submit">Reactivate</button></form>{% endif %}
+                {% if u.status in ('approved','suspended','rejected') %}<form method="POST" action="{{ url_for('ceo_university_action', institution_id=u.institution_id, action='remove') }}" onsubmit="return confirm('Remove this university? Its history is kept.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger" type="submit">Remove</button></form>{% endif %}
+            </td>
+        </tr>
+        {% else %}<tr><td colspan="7" class="muted">No universities yet.</td></tr>{% endfor %}
+    </table></div>
+</div>
+<div class="panel">
+    <h2>Create a university directly</h2>
+    <p class="muted">Creates an approved university. Add its administrator on the "University admins" page.</p>
+    <form method="POST" action="{{ url_for('ceo_create_university') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Name</label><input name="name" maxlength="150" required>
+        <label>Registration number</label><input name="registration_number" maxlength="50" required>
+        <button class="primary" type="submit">Create university</button>
+    </form>
+</div>
+{% endblock %}

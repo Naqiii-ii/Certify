@@ -56,7 +56,7 @@ def issue_certificate(
 
         if (
             not issuer
-            or issuer["role"] != "issuer"
+            or issuer["role"] != "university_admin"
             or not issuer["is_active"]
             or issuer["institution_id"] != institution_id
         ):
@@ -64,7 +64,7 @@ def issue_certificate(
 
         key = connection.execute(
             """
-            SELECT issuer_id, key_status
+            SELECT institution_id, key_status
             FROM issuer_keys
             WHERE key_id = ?
             """,
@@ -73,7 +73,7 @@ def issue_certificate(
 
         if (
             not key
-            or key["issuer_id"] != issuer_id
+            or key["institution_id"] != institution_id
             or key["key_status"] != "active"
         ):
             raise PermissionError("Invalid or inactive issuer key.")

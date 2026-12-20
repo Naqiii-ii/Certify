@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="panel">
+    <h1>{{ title }}</h1>
+    <p>Welcome, {{ current_user.full_name or current_user.username }}.</p>
+    <p>Role: <span class="badge">{{ current_user.role|replace('_', ' ')|upper }}</span></p>
+</div>
+{% endblock %}

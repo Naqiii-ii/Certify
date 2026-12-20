@@ -30,7 +30,7 @@ def setup_rbac_test(tmp_path, monkeypatch):
 
     users = {}
 
-    for role in ("admin", "issuer", "verifier"):
+    for role in ("ceo", "university_admin", "student"):
         users[role] = connection.execute(
             """
             INSERT INTO users
@@ -38,7 +38,7 @@ def setup_rbac_test(tmp_path, monkeypatch):
             VALUES (?, ?, ?, ?)
             """,
             (
-                institution_id,
+                None if role == "ceo" else institution_id,
                 f"test_{role}",
                 "test_hash",
                 role
@@ -54,27 +54,27 @@ def setup_rbac_test(tmp_path, monkeypatch):
 def test_admin_permission(tmp_path, monkeypatch):
     users = setup_rbac_test(tmp_path, monkeypatch)
 
-    assert check_permission(users["admin"], ["admin"]) is True
+    assert check_permission(users["ceo"], ["ceo"]) is True
 
 
 def test_issuer_permission(tmp_path, monkeypatch):
     users = setup_rbac_test(tmp_path, monkeypatch)
 
-    assert check_permission(users["issuer"], ["issuer"]) is True
+    assert check_permission(users["university_admin"], ["university_admin"]) is True
 
 
 def test_verifier_cannot_access_admin_action(tmp_path, monkeypatch):
     users = setup_rbac_test(tmp_path, monkeypatch)
 
-    assert check_permission(users["verifier"], ["admin"]) is False
+    assert check_permission(users["student"], ["ceo"]) is False
 
 
 def test_user_can_have_multiple_allowed_roles(tmp_path, monkeypatch):
     users = setup_rbac_test(tmp_path, monkeypatch)
 
     assert check_permission(
-        users["issuer"],
-        ["admin", "issuer"]
+        users["university_admin"],
+        ["ceo", "university_admin"]
     ) is True
 
 
@@ -84,30 +84,30 @@ def test_inactive_user_is_rejected(tmp_path, monkeypatch):
     connection = db_connection.get_connection()
     connection.execute(
         "UPDATE users SET is_active = 0 WHERE user_id = ?",
-        (users["admin"],)
+        (users["ceo"],)
     )
     connection.commit()
     connection.close()
 
-    assert check_permission(users["admin"], ["admin"]) is False
+    assert check_permission(users["ceo"], ["ceo"]) is False
 
 
 def test_require_permission_rejects_wrong_role(tmp_path, monkeypatch):
     users = setup_rbac_test(tmp_path, monkeypatch)
 
     with pytest.raises(PermissionError):
-        require_permission(users["verifier"], ["admin"])
+        require_permission(users["student"], ["ceo"])
 
 
 def test_invalid_role_is_rejected(tmp_path, monkeypatch):
     users = setup_rbac_test(tmp_path, monkeypatch)
 
     with pytest.raises(ValueError):
-        check_permission(users["admin"], ["superuser"])
+        check_permission(users["ceo"], ["superuser"])
 
 
 def test_empty_allowed_roles_are_rejected(tmp_path, monkeypatch):
     users = setup_rbac_test(tmp_path, monkeypatch)
 
     with pytest.raises(ValueError):
-        check_permission(users["admin"], [])
+        check_permission(users["ceo"], [])

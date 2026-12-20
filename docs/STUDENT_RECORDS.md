@@ -1,3 +1,5 @@
+> **Superseded.** This document describes the earlier Admin / Issuer / Verifier design. The current roles, workflows and database are described in [PLATFORM.md](PLATFORM.md).
+
 # Student Records and University Affiliation
 
 CERTIFY keeps one central database. `institution_id` is the university ID:

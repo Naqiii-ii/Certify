@@ -33,7 +33,7 @@ def setup_alert_test(tmp_path, monkeypatch):
         (institution_id, username, password_hash, role)
         VALUES (?, ?, ?, ?)
         """,
-        (institution_id, "alert_admin", "test_hash", "admin")
+        (None, "alert_admin", "test_hash", "ceo")
     ).lastrowid
 
     issuer_id = connection.execute(
@@ -42,7 +42,7 @@ def setup_alert_test(tmp_path, monkeypatch):
         (institution_id, username, password_hash, role)
         VALUES (?, ?, ?, ?)
         """,
-        (institution_id, "alert_issuer", "test_hash", "issuer")
+        (institution_id, "alert_issuer", "test_hash", "university_admin")
     ).lastrowid
 
     key_id = connection.execute(

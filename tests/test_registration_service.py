@@ -42,7 +42,7 @@ def test_register_user_with_existing_institution(registration_db):
         institution_id=1
     )
 
-    assert result["role"] == "verifier"
+    assert result["role"] == "student"
     assert result["institution_status"] == "approved"
 
     connection = db_connection.get_connection()
@@ -53,7 +53,7 @@ def test_register_user_with_existing_institution(registration_db):
     connection.close()
 
     assert user["email_verified"] == 0
-    assert user["role"] == "verifier"
+    assert user["role"] == "student"
     assert check_password_hash(
         user["password_hash"], "StrongPassword123"
     )
@@ -126,4 +126,4 @@ def test_public_registration_cannot_choose_role(registration_db):
         institution_id=1
     )
 
-    assert result["role"] == "verifier"
+    assert result["role"] == "student"

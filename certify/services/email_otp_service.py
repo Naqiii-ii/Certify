@@ -60,14 +60,26 @@ def create_email_otp(user_id, purpose):
     try:
         user = connection.execute(
             """
-            SELECT email, email_verified, is_active
+            SELECT email, email_verified, is_active,
+                   EXISTS (
+                       SELECT 1 FROM university_applications a
+                       WHERE a.user_id = users.user_id
+                         AND a.status = 'awaiting_verification'
+                   ) AS awaiting_application
             FROM users
             WHERE user_id = ?
             """,
             (user_id,)
         ).fetchone()
 
-        if not user or not user["is_active"]:
+        # University applicants stay inactive until the CEO approves, but
+        # they must still be able to verify their email address.
+        eligible = user and (
+            user["is_active"]
+            or (purpose == "registration" and user["awaiting_application"])
+        )
+
+        if not eligible:
             raise ValueError("Active user account required.")
 
         if not user["email"]:
@@ -214,6 +226,17 @@ def verify_email_otp(challenge_id, otp, user_id=None, purpose=None):
                 UPDATE users
                 SET email_verified = 1
                 WHERE user_id = ?
+                """,
+                (record["user_id"],)
+            )
+
+            # A verified applicant's university application is now
+            # submitted for CEO review (same transaction).
+            connection.execute(
+                """
+                UPDATE university_applications
+                SET status = 'pending', submitted_at = CURRENT_TIMESTAMP
+                WHERE user_id = ? AND status = 'awaiting_verification'
                 """,
                 (record["user_id"],)
             )

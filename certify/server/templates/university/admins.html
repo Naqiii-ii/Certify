@@ -1,0 +1,32 @@
+{% extends "university/base.html" %}
+{% block title %}Administrators{% endblock %}
+{% block page %}
+<div class="panel">
+    <h1>University Administrators</h1>
+    <div class="table-wrap"><table>
+        <tr><th>Name</th><th>Status</th><th>Actions</th></tr>
+        {% for a in admins %}
+        <tr><td>{{ a.full_name or a.username }}<br><span class="muted">{{ a.username }} · {{ a.email }}</span></td>
+        <td>{% if a.removed_at %}<span class="badge bad">removed</span>{% elif a.is_active %}<span class="badge ok">active</span>{% else %}<span class="badge bad">inactive</span>{% endif %}</td>
+        <td class="row-actions">
+            {% if not a.removed_at and a.user_id != me %}
+                {% if a.is_active %}<form method="POST" action="{{ url_for('university_admin_action', user_id=a.user_id, action='deactivate') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary small" type="submit">Deactivate</button></form>
+                {% else %}<form method="POST" action="{{ url_for('university_admin_action', user_id=a.user_id, action='reactivate') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary small" type="submit">Reactivate</button></form>{% endif %}
+                <form method="POST" action="{{ url_for('university_admin_action', user_id=a.user_id, action='remove') }}" onsubmit="return confirm('Remove this administrator?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger" type="submit">Remove</button></form>
+            {% endif %}
+        </td></tr>
+        {% endfor %}
+    </table></div>
+</div>
+<div class="panel">
+    <h2>Add an administrator</h2>
+    <form method="POST" action="{{ url_for('university_create_admin') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Full name</label><input name="full_name" maxlength="120" required>
+        <label>Username</label><input name="username" maxlength="40" required autocomplete="off">
+        <label>Email</label><input name="email" type="email" required>
+        <label>Temporary password (min 10 characters)</label><input name="password" type="password" minlength="10" required autocomplete="new-password">
+        <button class="primary" type="submit">Create administrator</button>
+    </form>
+</div>
+{% endblock %}

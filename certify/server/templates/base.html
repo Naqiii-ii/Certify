@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CERTIFY{% endblock %} | CERTIFY</title>
+    <style>
+        :root { --navy:#142d4e; --ink:#172554; --muted:#475569; --line:#cbd5e1; --bg:#f1f5f9; --ok:#166534; --okbg:#dcfce7; --bad:#991b1b; --badbg:#fee2e2; --info:#1e40af; --infobg:#dbeafe; }
+        * { box-sizing:border-box; }
+        body { margin:0; font-family:Arial,sans-serif; background:var(--bg); color:var(--ink); }
+        header { background:var(--navy); color:#fff; padding:16px 6%; display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:space-between; }
+        header a { color:#fff; text-decoration:none; margin-left:16px; }
+        header strong a { margin:0; font-size:20px; }
+        header form { display:inline; margin-left:16px; }
+        header button { background:transparent; color:#fff; border:1px solid #fff; border-radius:6px; padding:6px 12px; cursor:pointer; }
+        main { max-width:{% block width %}900px{% endblock %}; margin:40px auto; padding:0 16px; }
+        .panel { background:#fff; padding:28px; border-radius:12px; box-shadow:0 5px 20px #00000012; margin-bottom:22px; }
+        h1 { margin-top:0; } h2 { margin-top:0; font-size:20px; }
+        label { display:block; margin-top:14px; font-weight:bold; }
+        input, select, textarea { width:100%; padding:11px; margin-top:6px; border:1px solid var(--line); border-radius:7px; font-size:15px; font-family:inherit; background:#fff; }
+        button.primary, a.button { display:inline-block; margin-top:16px; padding:11px 20px; border:0; border-radius:7px; background:var(--navy); color:#fff; font-size:15px; cursor:pointer; text-decoration:none; }
+        a.button.secondary, button.secondary { background:#fff; color:var(--navy); border:2px solid var(--navy); }
+        button.danger { background:#b91c1c; color:#fff; border:0; border-radius:6px; padding:7px 12px; cursor:pointer; }
+        button.small, a.small { padding:6px 11px; font-size:13px; margin:0; }
+        .message { padding:12px; border-radius:7px; margin:12px 0; background:var(--infobg); color:var(--info); }
+        .message.error { background:var(--badbg); color:var(--bad); }
+        .message.success { background:var(--okbg); color:var(--ok); }
+        table { width:100%; border-collapse:collapse; font-size:14px; }
+        th, td { text-align:left; padding:9px 8px; border-bottom:1px solid #e2e8f0; vertical-align:top; }
+        th { background:#f8fafc; }
+        .table-wrap { overflow-x:auto; }
+        .badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:12px; font-weight:bold; background:var(--infobg); color:var(--info); }
+        .badge.ok { background:var(--okbg); color:var(--ok); } .badge.bad { background:var(--badbg); color:var(--bad); }
+        .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; }
+        .stat { background:#f8fafc; border-radius:10px; padding:16px; } .stat b { display:block; font-size:26px; }
+        .muted { color:var(--muted); font-size:14px; }
+        .inline { display:inline; } .row-actions form { display:inline-block; margin:2px 4px 2px 0; }
+        .row-actions input { width:150px; margin:0 4px 0 0; padding:6px; font-size:13px; display:inline-block; }
+        nav.sub a { margin-right:14px; color:var(--info); }
+        code { background:#f1f5f9; padding:2px 6px; border-radius:4px; }
+    </style>
+</head>
+<body>
+<header>
+    <strong><a href="{{ url_for('home') }}">CERTIFY</a></strong>
+    <span>
+        <a href="{{ url_for('verify') }}">Verify Certificate</a>
+        {% if current_user %}
+            <a href="{{ url_for('dashboard') }}">Dashboard</a>
+            <form method="POST" action="{{ url_for('logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit">Logout</button>
+            </form>
+        {% else %}
+            <a href="{{ url_for('login') }}">Login</a>
+            <a href="{{ url_for('register') }}">Register</a>
+        {% endif %}
+    </span>
+</header>
+<main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="message {{ category }}">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+</main>
+</body>
+</html>

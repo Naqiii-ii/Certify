@@ -6,8 +6,42 @@ from certify.services.email_otp_service import verify_email_otp
 from certify.services.email_service import send_otp_email
 
 
+MAX_OTP_EMAILS_PER_HOUR = 10
+
+
+class OtpRateLimitError(ValueError):
+    """Too many verification emails were requested for this account."""
+
+
+def _check_email_budget(user_id):
+    """Stop anyone from flooding a mailbox with verification codes."""
+
+    connection = get_connection()
+
+    try:
+        sent = connection.execute(
+            """
+            SELECT COUNT(*) AS total
+            FROM email_otps
+            WHERE user_id = ?
+              AND created_at > datetime('now', '-1 hour')
+            """,
+            (user_id,)
+        ).fetchone()["total"]
+    finally:
+        connection.close()
+
+    if sent >= MAX_OTP_EMAILS_PER_HOUR:
+        raise OtpRateLimitError(
+            "Too many verification codes were requested. "
+            "Please try again in an hour."
+        )
+
+
 def send_user_otp(user_id, purpose="login"):
     """Generate an OTP and send it to the user's registered email."""
+
+    _check_email_budget(user_id)
 
     challenge = create_email_otp(user_id, purpose)
 
@@ -45,4 +79,4 @@ def send_user_otp(user_id, purpose="login"):
     }
 
 
-__all__ = ["send_user_otp", "verify_email_otp"]
+__all__ = ["send_user_otp", "verify_email_otp", "OtpRateLimitError"]

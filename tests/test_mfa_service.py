@@ -42,7 +42,7 @@ def setup_mfa_test(tmp_path, monkeypatch):
             institution_id,
             "mfa_user",
             generate_password_hash("TestPassword123!", method="scrypt"),
-            "issuer"
+            "university_admin"
         )
     ).lastrowid
 

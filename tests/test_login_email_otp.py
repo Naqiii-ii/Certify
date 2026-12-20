@@ -15,6 +15,7 @@ from certify.services.login_auth_service import (
     authenticate_password,
     complete_login,
 )
+from tests.conftest import CsrfClient
 from certify.services.registration_auth_service import (
     register_user_with_email,
 )
@@ -82,6 +83,7 @@ def env(tmp_path, monkeypatch, outbox):
 def client(env):
     app = create_app()
     app.config["TESTING"] = True
+    app.test_client_class = CsrfClient
     return app.test_client()
 
 
@@ -133,7 +135,7 @@ def test_authenticate_password_accepts_eligible_user(env, outbox):
     user = authenticate_password("alice", PASSWORD)
 
     assert user["username"] == "alice"
-    assert user["role"] == "verifier"
+    assert user["role"] == "student"
 
 
 @pytest.mark.parametrize("username,password", [
@@ -178,13 +180,13 @@ def test_admin_without_institution_can_authenticate(env, outbox):
     user_id = make_user(outbox)
     connection = db_connection.get_connection()
     connection.execute(
-        "UPDATE users SET role = 'admin', institution_id = NULL"
+        "UPDATE users SET role = 'ceo', institution_id = NULL"
         " WHERE user_id = ?", (user_id,)
     )
     connection.commit()
     connection.close()
 
-    assert authenticate_password("alice", PASSWORD)["role"] == "admin"
+    assert authenticate_password("alice", PASSWORD)["role"] == "ceo"
 
 
 def test_login_otp_is_stored_hashed(env, outbox):
@@ -227,55 +229,24 @@ def test_login_otp_bound_to_its_user(env, outbox):
 
 # ---------- end to end ----------
 
-def test_full_flow_register_verify_login_logout(client, outbox):
-    # Registration through the web routes.
-    response = client.post("/register", data={
-        "username": "alice",
-        "email": "alice@example.com",
-        "password": PASSWORD,
-        "institution_id": "1",
-    })
-    assert response.status_code == 302
-    assert "/verify-registration" in response.headers["Location"]
-    assert outbox.count("registration") == 1
+def test_full_flow_login_logout(client, outbox):
+    make_user(outbox)
 
-    # Login is refused until the email is verified.
-    client.get("/logout")
     response = password_login(client)
-    assert b"Invalid credentials" in response.data
-    assert outbox.count("login") == 0
-
-    # Verify email.
-    response = client.post(
-        "/verify-registration", data={"otp": outbox.last("registration")}
-    )
-    assert response.status_code == 302
-    assert response.headers["Location"].endswith("/login")
-
-    # Step 1: password.
-    response = password_login(client)
-    assert response.status_code == 302
     assert response.headers["Location"].endswith("/verify-login")
     assert outbox.count("login") == 1
     assert outbox.messages[-1]["recipient"] == "alice@example.com"
 
-    # Not logged in yet.
-    response = client.get("/dashboard")
-    assert response.status_code == 302
-    assert response.headers["Location"].endswith("/login")
+    # Password alone is not enough.
+    assert client.get("/dashboard").headers["Location"].endswith("/login")
 
-    # Step 2: email OTP.
     response = submit_otp(client, outbox.last("login"))
-    assert response.status_code == 302
     assert response.headers["Location"].endswith("/dashboard")
 
-    response = client.get("/dashboard")
+    response = client.get("/dashboard", follow_redirects=True)
     assert response.status_code == 200
-    assert b"alice" in response.data
 
-    # Logout ends the session.
-    response = client.post("/logout")
-    assert response.status_code == 302
+    client.post("/logout")
     response = client.get("/dashboard")
     assert response.headers["Location"].endswith("/login")
 
@@ -325,7 +296,7 @@ def test_wrong_otp_rejected_then_correct_accepted(client, outbox):
 
     response = submit_otp(client, code)
     assert response.headers["Location"].endswith("/dashboard")
-    assert client.get("/dashboard").status_code == 200
+    assert client.get("/dashboard", follow_redirects=True).status_code == 200
 
 
 @pytest.mark.parametrize("bad", ["", "12345", "1234567", "abcdef", "12 456"])
@@ -539,35 +510,3 @@ def test_logged_in_user_is_redirected_away_from_login(client, outbox):
 
     response = client.get("/login")
     assert response.headers["Location"].endswith("/dashboard")
-
-
-def test_recovery_then_login_end_to_end(client, outbox):
-    # Registration email fails, account stays unverified.
-    outbox.fail = True
-    client.post("/register", data={
-        "username": "alice",
-        "email": "alice@example.com",
-        "password": PASSWORD,
-        "institution_id": "1",
-    })
-    outbox.fail = False
-    client.post("/logout")
-
-    # Cannot log in yet.
-    response = password_login(client)
-    assert b"Invalid credentials" in response.data
-
-    # Recover the pending registration and verify the email.
-    client.post("/recover-registration", data={
-        "username": "alice", "email": "alice@example.com"
-    })
-    assert outbox.count("registration") == 1
-    client.post(
-        "/verify-registration", data={"otp": outbox.last("registration")}
-    )
-
-    # Now the full two-step login works.
-    password_login(client)
-    response = submit_otp(client, outbox.last("login"))
-    assert response.headers["Location"].endswith("/dashboard")
-    assert client.get("/dashboard").status_code == 200

@@ -19,6 +19,7 @@
         <p>Enter the six-digit code sent to your email. It expires in five minutes.</p>
 
         <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <label>Email verification code</label>
             <input name="otp" inputmode="numeric"
                    pattern="[0-9]{6}" minlength="6" maxlength="6" required>
@@ -30,6 +31,7 @@
     {% endif %}
 
     <form method="POST" action="{{ url_for('resend_registration_otp') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit">Resend Verification Code</button>
     </form>
 

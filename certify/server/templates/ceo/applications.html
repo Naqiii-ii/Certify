@@ -1,0 +1,35 @@
+{% extends "ceo/base.html" %}
+{% block title %}University Applications{% endblock %}
+{% block page %}
+<div class="panel">
+    <h1>University Applications</h1>
+    <p class="muted">Filter:
+        <a href="{{ url_for('ceo_applications') }}">all</a> ·
+        <a href="{{ url_for('ceo_applications', status='pending') }}">pending</a> ·
+        <a href="{{ url_for('ceo_applications', status='approved') }}">approved</a> ·
+        <a href="{{ url_for('ceo_applications', status='rejected') }}">rejected</a> ·
+        <a href="{{ url_for('ceo_applications', status='awaiting_verification') }}">awaiting email verification</a></p>
+    {% for a in applications %}
+    <div class="stat" style="margin-bottom:14px">
+        <h2>{{ a.institution_name }} <span class="badge {{ 'ok' if a.status == 'approved' else ('bad' if a.status == 'rejected' else '') }}">{{ a.status|replace('_', ' ') }}</span></h2>
+        <p class="muted">Registration no. {{ a.registration_number }} · {{ a.official_email }} · {{ a.contact_phone }}{% if a.website %} · {{ a.website }}{% endif %}</p>
+        {% if a.address %}<p class="muted">{{ a.address }}</p>{% endif %}
+        <p>Representative: <b>{{ a.representative_name }}</b> (user {{ a.applicant_username }}) · submitted {{ a.submitted_at }}</p>
+        {% if a.description %}<p>{{ a.description }}</p>{% endif %}
+        {% if a.review_note %}<p class="muted">Review note: {{ a.review_note }}</p>{% endif %}
+        {% if a.status == 'pending' %}
+        <form method="POST" action="{{ url_for('ceo_review_application', application_id=a.application_id, decision='approve') }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input name="note" placeholder="Note (optional)" maxlength="500" style="width:260px;display:inline-block">
+            <button class="primary small" type="submit">Approve</button>
+        </form>
+        <form method="POST" action="{{ url_for('ceo_review_application', application_id=a.application_id, decision='reject') }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input name="note" placeholder="Reason for rejection" maxlength="500" style="width:260px;display:inline-block">
+            <button class="danger" type="submit">Reject</button>
+        </form>
+        {% endif %}
+    </div>
+    {% else %}<p class="muted">No applications.</p>{% endfor %}
+</div>
+{% endblock %}

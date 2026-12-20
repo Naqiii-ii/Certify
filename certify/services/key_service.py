@@ -4,19 +4,29 @@ from cryptography.hazmat.primitives import serialization
 
 from certify.config import KEY_STORAGE_DIR
 from certify.database.connection import get_connection
-from certify.security.encryption import encrypt_data, decrypt_data
+from certify.security.kdf import (
+    PURPOSE_PRIVATE_KEYS,
+    decrypt_for,
+    encrypt_for,
+)
 from certify.security.signatures import generate_key_pair
 
 
 def generate_issuer_keys(issuer_id, aes_key):
-    """Generate RSA keys and securely store the issuer's private key."""
+    """Generate a signing key pair for the user's university.
+
+    The key belongs to the university, so certificates stay verifiable
+    when individual administrators leave. Any earlier active key is
+    retired (it keeps verifying old certificates but signs nothing new).
+    """
 
     connection = get_connection()
 
     try:
         issuer = connection.execute(
             """
-            SELECT u.user_id, u.role, u.is_active, i.status
+            SELECT u.user_id, u.role, u.is_active, u.institution_id,
+                   i.status
             FROM users u
             JOIN institutions i ON u.institution_id = i.institution_id
             WHERE u.user_id = ?
@@ -24,8 +34,12 @@ def generate_issuer_keys(issuer_id, aes_key):
             (issuer_id,)
         ).fetchone()
 
-        if not issuer or issuer["role"] != "issuer" or not issuer["is_active"]:
-            raise PermissionError("Active issuer account required.")
+        if (
+            not issuer
+            or issuer["role"] != "university_admin"
+            or not issuer["is_active"]
+        ):
+            raise PermissionError("Active university administrator required.")
 
         if issuer["status"] != "approved":
             raise PermissionError("Institution is not approved.")
@@ -43,16 +57,28 @@ def generate_issuer_keys(issuer_id, aes_key):
             encryption_algorithm=serialization.NoEncryption()
         )
 
-        encrypted_private, nonce = encrypt_data(private_pem, aes_key)
+        encrypted_private, nonce = encrypt_for(
+            aes_key, PURPOSE_PRIVATE_KEYS, private_pem
+        )
 
         KEY_STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 
+        connection.execute(
+            """
+            UPDATE issuer_keys
+            SET key_status = 'retired'
+            WHERE institution_id = ? AND key_status = 'active'
+            """,
+            (issuer["institution_id"],)
+        )
+
         cursor = connection.execute(
             """
-            INSERT INTO issuer_keys (issuer_id, public_key, key_status)
-            VALUES (?, ?, 'active')
+            INSERT INTO issuer_keys
+                (issuer_id, institution_id, public_key, key_status)
+            VALUES (?, ?, ?, 'active')
             """,
-            (issuer_id, public_pem)
+            (issuer_id, issuer["institution_id"], public_pem)
         )
 
         key_id = cursor.lastrowid
@@ -94,7 +120,7 @@ def load_issuer_private_key(key_id, aes_key):
             raise ValueError("Issuer key not found.")
 
         if record["key_status"] != "active":
-            raise PermissionError("Issuer key has been revoked.")
+            raise PermissionError("Issuer key is not active.")
 
         private_key_path = KEY_STORAGE_DIR / f"issuer_{key_id}.enc"
 
@@ -106,10 +132,8 @@ def load_issuer_private_key(key_id, aes_key):
         nonce = stored_data[:12]
         encrypted_private = stored_data[12:]
 
-        private_pem = decrypt_data(
-            encrypted_private,
-            nonce,
-            aes_key
+        private_pem = decrypt_for(
+            aes_key, PURPOSE_PRIVATE_KEYS, encrypted_private, nonce
         )
 
         return serialization.load_pem_private_key(
@@ -122,14 +146,14 @@ def load_issuer_private_key(key_id, aes_key):
 
 
 def revoke_issuer_key(key_id, actor_id):
-    """Allow an administrator or the key's issuer to revoke an active key."""
+    """Revoke a signing key (CEO, or an administrator of the same university)."""
 
     connection = get_connection()
 
     try:
         actor = connection.execute(
             """
-            SELECT role, is_active
+            SELECT role, is_active, institution_id
             FROM users
             WHERE user_id = ?
             """,
@@ -141,7 +165,7 @@ def revoke_issuer_key(key_id, actor_id):
 
         key = connection.execute(
             """
-            SELECT issuer_id, key_status
+            SELECT institution_id, key_status
             FROM issuer_keys
             WHERE key_id = ?
             """,
@@ -151,9 +175,10 @@ def revoke_issuer_key(key_id, actor_id):
         if key is None:
             raise ValueError("Issuer key not found.")
 
-        if actor["role"] != "admin" and not (
-            actor["role"] == "issuer"
-            and actor_id == key["issuer_id"]
+        if actor["role"] != "ceo" and not (
+            actor["role"] == "university_admin"
+            and key["institution_id"] is not None
+            and actor["institution_id"] == key["institution_id"]
         ):
             raise PermissionError("You cannot revoke this key.")
 
@@ -187,6 +212,29 @@ def revoke_issuer_key(key_id, actor_id):
     except Exception:
         connection.rollback()
         raise
+
+    finally:
+        connection.close()
+
+
+def get_active_key_id(institution_id):
+    """Return the newest active signing key id of a university, or None."""
+
+    connection = get_connection()
+
+    try:
+        row = connection.execute(
+            """
+            SELECT key_id
+            FROM issuer_keys
+            WHERE institution_id = ? AND key_status = 'active'
+            ORDER BY key_id DESC
+            LIMIT 1
+            """,
+            (institution_id,)
+        ).fetchone()
+
+        return row["key_id"] if row else None
 
     finally:
         connection.close()

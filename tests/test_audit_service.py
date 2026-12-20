@@ -34,7 +34,7 @@ def setup_audit_test(tmp_path, monkeypatch):
         (institution_id, username, password_hash, role)
         VALUES (?, ?, ?, ?)
         """,
-        (institution_id, "audit_admin", "test_hash", "admin")
+        (None, "audit_admin", "test_hash", "ceo")
     ).lastrowid
 
     connection.commit()

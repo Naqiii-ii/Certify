@@ -1,0 +1,15 @@
+{% extends "university/base.html" %}
+{% block title %}University Dashboard{% endblock %}
+{% block page %}
+<div class="panel">
+    <h1>{{ profile.institution_name }}</h1>
+    <p class="muted">Welcome, {{ current_user.full_name or current_user.username }}.</p>
+    <div class="grid">
+        <div class="stat"><b>{{ stats.pending }}</b>Registrations awaiting approval</div>
+        <div class="stat"><b>{{ stats.students }}</b>Approved students</div>
+        <div class="stat"><b>{{ stats.certificates }}</b>Certificates issued</div>
+        <div class="stat"><b>{{ stats.revoked }}</b>Revoked</div>
+    </div>
+    {% if stats.pending %}<a class="button" href="{{ url_for('university_requests') }}">Review requests</a>{% endif %}
+</div>
+{% endblock %}

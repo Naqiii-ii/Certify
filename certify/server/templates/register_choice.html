@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block width %}700px{% endblock %}
+{% block content %}
+<div class="panel">
+    <h1>Create an Account</h1>
+    <p>Choose how you want to register.</p>
+    <div class="grid">
+        <div class="stat">
+            <h2>Student</h2>
+            <p class="muted">Register with your university's student records and receive your certificates.</p>
+            <a class="button" href="{{ url_for('register_student_page') }}">Register as Student</a>
+        </div>
+        <div class="stat">
+            <h2>University</h2>
+            <p class="muted">Apply to register your university on CERTIFY. The CEO reviews every application.</p>
+            <a class="button secondary" href="{{ url_for('register_university') }}">Register a University</a>
+        </div>
+    </div>
+    <p class="muted">Already registered? <a href="{{ url_for('login') }}">Login</a></p>
+</div>
+{% endblock %}

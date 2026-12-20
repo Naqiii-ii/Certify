@@ -1,0 +1,21 @@
+{% extends "university/base.html" %}
+{% block title %}Issue Certificate{% endblock %}
+{% block page %}
+<div class="panel">
+    <h1>Issue a Certificate</h1>
+    <p class="muted">Only approved, active students of your university are listed. The certificate is generated as a PDF, fingerprinted with SHA-256 and digitally signed with your university's key.</p>
+    <form method="POST" action="{{ url_for('university_issue_certificate') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Student *</label>
+        <select name="student_id" required>
+            <option value="">Select a student</option>
+            {% for s in students %}<option value="{{ s.student_id }}" {{ 'selected' if form.get('student_id') == s.student_id|string }}>{{ s.full_name }} ({{ s.student_number }})</option>{% endfor %}
+        </select>
+        <label>Degree *</label><input name="degree" maxlength="150" required placeholder="e.g. Bachelor of Science" value="{{ form.get('degree', '') }}">
+        <label>Program *</label><input name="program" maxlength="150" required placeholder="e.g. Computer Science" value="{{ form.get('program', '') }}">
+        <label>Graduation year</label><input name="graduation_year" inputmode="numeric" maxlength="4" value="{{ form.get('graduation_year', '') }}">
+        <label>Grade / CGPA</label><input name="grade" maxlength="40" value="{{ form.get('grade', '') }}">
+        <button class="primary" type="submit">Issue certificate</button>
+    </form>
+</div>
+{% endblock %}

@@ -59,7 +59,7 @@ def update_alert_status(alert_id, new_status, reviewer_id):
             (reviewer_id,)
         ).fetchone()
 
-        if not reviewer or reviewer["role"] != "admin" or not reviewer["is_active"]:
+        if not reviewer or reviewer["role"] != "ceo" or not reviewer["is_active"]:
             raise PermissionError("Only an active administrator can review alerts.")
 
         alert = connection.execute(

@@ -1,8 +1,8 @@
-
 Flask
 cryptography
 pyotp
 qrcode[pil]
+reportlab
+pypdf
 pytest
-
 python-dotenv

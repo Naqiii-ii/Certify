@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block width %}620px{% endblock %}
+{% block content %}
+<div class="panel">
+    <h1>{{ title }}</h1>
+    <p>{{ message }}</p>
+    <p class="muted">Error {{ code }}</p>
+    <a class="button" href="{{ url_for('home') }}">Back to home</a>
+</div>
+{% endblock %}

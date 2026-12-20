@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}My Certificates{% endblock %}
+{% block content %}
+<div class="panel">
+    <h1>My Certificates</h1>
+    <div class="table-wrap"><table>
+        <tr><th>Certificate ID</th><th>University</th><th>Issued</th><th>Status</th><th></th></tr>
+        {% for c in certificates %}
+        <tr><td><code>{{ c.certificate_id }}</code></td><td>{{ c.institution_name }}</td><td>{{ c.issued_at }}</td>
+        <td><span class="badge {{ 'ok' if c.status == 'active' else 'bad' }}">{{ c.status }}</span></td>
+        <td><a class="button small" href="{{ url_for('student_certificate_download', certificate_id=c.certificate_id) }}">Download PDF</a>
+            <a class="button small secondary" href="{{ url_for('student_certificate_qr', certificate_id=c.certificate_id) }}">QR code</a></td></tr>
+        {% else %}<tr><td colspan="5" class="muted">No certificates have been issued to you yet.</td></tr>{% endfor %}
+    </table></div>
+    <p><a href="{{ url_for('student_dashboard') }}">&laquo; Back</a></p>
+</div>
+{% endblock %}
