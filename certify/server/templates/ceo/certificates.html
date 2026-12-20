@@ -14,7 +14,7 @@
         <tr><th>Certificate ID</th><th>University</th><th>Student</th><th>Issued</th><th>Status</th><th>Revoke</th></tr>
         {% for c in certificates %}
         <tr>
-            <td><code>{{ c.certificate_id }}</code></td><td>{{ c.institution_name }}</td>
+            <td><code>{{ c.certificate_id }}</code>{% if c.format_version == 2 %}<br><a href="{{ url_for('ceo_certificate_pdf', certificate_id=c.certificate_id) }}">PDF</a>{% endif %}</td><td>{{ c.institution_name }}</td>
             <td>{{ c.student_name or '-' }}</td><td>{{ c.issued_at }}</td>
             <td><span class="badge {{ 'ok' if c.status == 'active' else 'bad' }}">{{ c.status }}</span>{% if c.revocation_reason %}<br><span class="muted">{{ c.revocation_reason }}</span>{% endif %}</td>
             <td>{% if c.status == 'active' %}

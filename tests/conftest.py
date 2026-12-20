@@ -156,6 +156,13 @@ def app_db(tmp_path, monkeypatch):
     monkeypatch.setattr(
         db_connection, "DATABASE_PATH", tmp_path / "app_test.db"
     )
+    import certify.security.master_key as master_key
+    import certify.services.certificate_issue_service as issue_service
+    import certify.services.key_service as key_service
+    monkeypatch.setattr(master_key, "STORAGE_DIR", tmp_path)
+    monkeypatch.setattr(master_key, "MASTER_KEY_PATH", tmp_path / "master.key")
+    monkeypatch.setattr(key_service, "KEY_STORAGE_DIR", tmp_path / "keys")
+    monkeypatch.setattr(issue_service, "PDF_DIRECTORY", tmp_path / "pdfs")
     monkeypatch.setenv("CERTIFY_OTP_SECRET", "test-otp-secret")
     monkeypatch.setenv("CERTIFY_SECRET_KEY", "test-session-secret")
     create_tables()

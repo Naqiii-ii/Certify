@@ -6,6 +6,7 @@ from flask import Flask, jsonify, render_template
 from certify.config import STORAGE_DIR, create_storage_directories
 from certify.server.auth_routes import register_auth_routes
 from certify.server.ceo_routes import register_ceo_routes
+from certify.server.certificate_routes import register_certificate_routes
 from certify.server.dashboard_routes import register_dashboard_routes
 from certify.server.university_routes import register_university_routes
 from certify.server.public_routes import register_public_routes
@@ -51,6 +52,7 @@ def create_app():
     register_dashboard_routes(app)
     register_ceo_routes(app)
     register_university_routes(app)
+    register_certificate_routes(app)
     register_public_routes(app)
 
     @app.errorhandler(400)

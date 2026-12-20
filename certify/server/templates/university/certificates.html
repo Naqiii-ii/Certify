@@ -3,10 +3,11 @@
 {% block page %}
 <div class="panel">
     <h1>Certificates</h1>
+    <a class="button" href="{{ url_for('university_issue_certificate') }}">Issue a certificate</a>
     <div class="table-wrap"><table>
         <tr><th>Certificate ID</th><th>Student</th><th>Issued</th><th>Status</th><th>Revoke</th></tr>
         {% for c in certificates %}
-        <tr><td><code>{{ c.certificate_id }}</code></td><td>{{ c.student_name or '-' }}</td><td>{{ c.issued_at }}</td>
+        <tr><td><code>{{ c.certificate_id }}</code>{% if c.format_version == 2 %}<br><a href="{{ url_for('university_certificate_pdf', certificate_id=c.certificate_id) }}">PDF</a>{% endif %}</td><td>{{ c.student_name or '-' }}</td><td>{{ c.issued_at }}</td>
         <td><span class="badge {{ 'ok' if c.status == 'active' else 'bad' }}">{{ c.status }}</span>{% if c.revocation_reason %}<br><span class="muted">{{ c.revocation_reason }}</span>{% endif %}</td>
         <td>{% if c.status == 'active' %}<form method="POST" action="{{ url_for('university_revoke_certificate', certificate_id=c.certificate_id) }}" onsubmit="return confirm('Revoke this certificate?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="reason" placeholder="Reason" maxlength="300" required style="width:160px;display:inline-block"><button class="danger" type="submit">Revoke</button></form>{% endif %}</td></tr>
         {% else %}<tr><td colspan="5" class="muted">No certificates issued yet.</td></tr>{% endfor %}

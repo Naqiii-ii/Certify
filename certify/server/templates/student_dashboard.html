@@ -18,5 +18,10 @@
     <p class="muted">No student record is linked to this account.</p>
     {% endif %}
 </div>
-{% block certificates %}{% endblock %}
+{% if profile and profile.registration_status == 'approved' %}
+<div class="panel">
+    <h2>Certificates</h2>
+    <a class="button" href="{{ url_for('student_certificates') }}">View and download my certificates</a>
+</div>
+{% endif %}
 {% endblock %}

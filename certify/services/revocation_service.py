@@ -61,13 +61,14 @@ def revoke_certificate(certificate_id, actor_id, reason):
 
         connection.execute(
             """
-            INSERT INTO audit_logs (user_id, action, details)
-            VALUES (?, ?, ?)
+            INSERT INTO audit_logs (user_id, action, details, institution_id)
+            VALUES (?, ?, ?, ?)
             """,
             (
                 actor_id,
                 "CERTIFICATE_REVOKED",
-                f"Certificate ID: {certificate_id}; Reason: {reason.strip()}"
+                f"Certificate ID: {certificate_id}; Reason: {reason.strip()}",
+                certificate["institution_id"]
             )
         )
 
