@@ -1,16 +1,20 @@
 {% extends "base.html" %}
-{% block width %}1100px{% endblock %}
+{% block width %}1320px{% endblock %}
 {% block content %}
-<div class="panel" style="padding:14px 20px">
-    <nav class="sub">
-        <a href="{{ url_for('university_dashboard') }}">Overview</a>
-        <a href="{{ url_for('university_requests') }}">Registration requests</a>
-        <a href="{{ url_for('university_students') }}">Students</a>
-        <a href="{{ url_for('university_certificates') }}">Certificates</a>
-        <a href="{{ url_for('university_profile') }}">University profile</a>
-        {% if current_user.can_manage_admins %}<a href="{{ url_for('university_admins') }}">Administrators</a>{% endif %}
-        <a href="{{ url_for('university_audit') }}">Audit history</a>
-    </nav>
-</div>
+<section class="panel" style="padding:18px 22px">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:12px">
+    <div><span class="eyebrow" style="margin:0 0 7px">Institution workspace</span><h2 style="margin:0">University Administration</h2></div>
+    <span class="badge">Verified institution</span>
+  </div>
+  <nav class="sub" aria-label="University navigation">
+    <a href="{{ url_for('university_dashboard') }}">Overview</a>
+    <a href="{{ url_for('university_requests') }}">Registration requests</a>
+    <a href="{{ url_for('university_students') }}">Students</a>
+    <a href="{{ url_for('university_certificates') }}">Certificates</a>
+    <a href="{{ url_for('university_profile') }}">University profile</a>
+    {% if current_user.can_manage_admins %}<a href="{{ url_for('university_admins') }}">Administrators</a>{% endif %}
+    <a href="{{ url_for('university_audit') }}">Audit history</a>
+  </nav>
+</section>
 {% block page %}{% endblock %}
 {% endblock %}
