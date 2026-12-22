@@ -20,7 +20,7 @@
     <div class="nav-actions"><a class="btn nav-login" href="{{ url_for('login') }}">Login <span aria-hidden="true">→</span></a></div>
   </div>
 </header>
-<main class="site-main" style="width:min(100% - 36px,1400px)">
+<main class="site-main" style="width:calc(100% - 36px);max-width:1400px">
   <section class="hero">
     <div class="hero-copy">
       <span class="eyebrow">◈ Official Certificate Platform</span>
@@ -28,7 +28,7 @@
       <p>A secure and modern platform to issue, verify and manage academic certificates digitally. Trusted workflows help institutions protect credentials and make verification simple.</p>
       <div class="hero-actions">
         <a class="btn" href="{{ url_for('verify') }}">Verify Certificate <span aria-hidden="true">→</span></a>
-        <a class="btn secondary" href="#about">Learn More</a>
+        <a class="btn secondary" href="#about">Learn More</a><a class="btn secondary" href="{{ url_for('register') }}">Get Started</a>
       </div>
     </div>
     <div class="hero-art" aria-label="Illustration of a university campus and academic certificate">
