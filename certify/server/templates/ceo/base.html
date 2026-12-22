@@ -1,17 +1,21 @@
 {% extends "base.html" %}
-{% block width %}1150px{% endblock %}
+{% block width %}1320px{% endblock %}
 {% block content %}
-<div class="panel" style="padding:14px 20px">
-    <nav class="sub">
-        <a href="{{ url_for('ceo_dashboard') }}">Overview</a>
-        <a href="{{ url_for('ceo_applications') }}">Applications</a>
-        <a href="{{ url_for('ceo_universities') }}">Universities</a>
-        <a href="{{ url_for('ceo_admins') }}">University admins</a>
-        <a href="{{ url_for('ceo_students') }}">Students</a>
-        <a href="{{ url_for('ceo_certificates') }}">Certificates</a>
-        <a href="{{ url_for('ceo_audit') }}">Audit log</a>
-        <a href="{{ url_for('ceo_settings') }}">Settings</a>
-    </nav>
-</div>
+<section class="panel" style="padding:18px 22px">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:12px">
+    <div><span class="eyebrow" style="margin:0 0 7px">Platform management</span><h2 style="margin:0">CEO Workspace</h2></div>
+    <span class="badge">Executive access</span>
+  </div>
+  <nav class="sub" aria-label="CEO navigation">
+    <a href="{{ url_for('ceo_dashboard') }}">Overview</a>
+    <a href="{{ url_for('ceo_applications') }}">Applications</a>
+    <a href="{{ url_for('ceo_universities') }}">Universities</a>
+    <a href="{{ url_for('ceo_admins') }}">University admins</a>
+    <a href="{{ url_for('ceo_students') }}">Students</a>
+    <a href="{{ url_for('ceo_certificates') }}">Certificates</a>
+    <a href="{{ url_for('ceo_audit') }}">Audit log</a>
+    <a href="{{ url_for('ceo_settings') }}">Settings</a>
+  </nav>
+</section>
 {% block page %}{% endblock %}
 {% endblock %}
